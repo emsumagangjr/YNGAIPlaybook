@@ -28,6 +28,16 @@ did, as it already does.
 there the two runs it does not reach. Nothing else in the skill
 restates it (R3.2).
 
+**And when a person asks.** `/yngorchestrator board` arrives here from
+step 4 of [locate.md](locate.md) and goes nowhere afterwards (*The
+`board` command* there): one board, gathered fresh, written and opened
+(yngboardcommand R1.1, R1.3). It arrives holding what a run holds —
+*What you hand to board.md* there names each and where it came from —
+with two differences. `<run-board>` is **`open`**, whatever the config
+says, because a command typed by name is the person asking
+(yngboardcommand R10.2); and it holds no lock, so *When a run holds
+the lock* below is its first move and a run's never.
+
 You hold what the run already holds: `<root>`, `<log>` (*Run log* in
 SKILL.md), `<run-board>` (step 3 of [locate.md](locate.md)), `<host>`,
 `<code repo>`, `<issues repo>`, the run's issue `<n>` with its title
@@ -144,6 +154,60 @@ and `blocks`, its `attention` and `why`, its `dispatchedAt`, its
 read a second way for it, and nothing is left out because the row is
 first.
 
+## When a run holds the lock
+
+**`/yngorchestrator board` makes this check, and a run never does.** A
+run arrives here holding `<log>`'s lock itself, and it is the one
+writer that lock exists to keep; the command holds none, so it reads
+the lock for the board's own log here, before step 1 and before
+anything is written (yngboardcommand R3.1):
+
+``` bash
+[ -e "<root>/.yngaiplaybook/yngorchestratorruns/<log>.lock" ] && echo locked
+```
+
+It is read and never taken: the command writes no issue state, so
+there is nothing for it to serialise (yngboardcommand R2.2).
+
+| The board                   | The lock                  | What the command does                                      |
+|-----------------------------|---------------------------|------------------------------------------------------------|
+| a slice's                   | whatever it says          | steps 1 to 6, always: no lock names a slice board's log (yngboardcommand R3.5, below) |
+| an Epic's or a standalone's | absent                    | steps 1 to 6: gather, write and open (yngboardcommand R3.3) |
+| an Epic's or a standalone's | present, a board on disk  | writes nothing; opens the board that is there, and says so in one line (yngboardcommand R3.2) |
+| an Epic's or a standalone's | present, no board on disk | writes nothing and opens nothing; says so in one line       |
+
+``` text
+A run is working on this log (#<log>): this board is as fresh as that run's last write.
+A run holds this log (#<log>) and has not written its board yet, so there is nothing to open.
+```
+
+One line, and nothing is written. The command neither waits for the
+lock nor offers to clear it: only the person deletes a lock, once they
+know no run holds it (*The lock* in SKILL.md). Where you opened the
+board that was there, locate.md's line names it beside this one; where
+you opened nothing, this line is the whole answer (*Say which board,
+and which issue* there).
+
+**One writer stays one writer** (yngboardcommand R3.4). A running
+dispatcher rewrites that board at every batch of events (*The board*
+in SKILL.md), so the board under it is seconds old and a second writer
+would serve no one. And where no board is on disk, a second writer is
+no less wrong because the file is absent: a run holds that log and has
+not written its board yet, which is a thing to say and not a thing to
+fix.
+
+**A lock belongs to a log, not to a board** (yngboardcommand R3.5). A
+slice has no log of its own — a slice's log is its Epic's (*Run log*
+in SKILL.md) — and the lock on the Epic's log names the **Epic's**
+board, which is its own separate file; the dispatcher holding that
+lock writes no slice board at all (*Who writes which board* above). So
+a slice board whose Epic's log is locked is still written, by steps 1
+to 6 like any other, and only the Epic's board defers.
+
+Done when the board is this file's to write — the lock absent, or the
+board a slice's — or the person has the one line and the command has
+ended.
+
 ## 1. Gather
 
 The payload is live data. It comes from four operations, on this run's
@@ -207,6 +271,19 @@ filtering is the run's, never the template's (R7.2). A slice whose
 Epic's log holds no line naming it has `runlog: []` and a board that
 is otherwise whole: the provider still has its label, its pull request
 and its `Depends on:` line.
+
+**A log that is not there is not an error** (yngboardcommand R11.1).
+`/yngorchestrator board` renders an issue no run has logged yet, and a
+missing `yngorchestratorruns/<log>.md` is read as an empty one:
+`runlog` is `[]`, every `dispatchedAt` is `null`, no slice carries a
+`progress`, `interim` is `[]`, and `runlogNote` says in one line that
+no run has been logged for this issue (step 3). The provider still has
+the slices, their titles, their labels, their pull requests and their
+`Depends on:` lines, which is the whole table (yngboardcommand R11.2).
+The moment before a run starts is exactly when a person wants to see
+what is about to happen, so refusing here would make the command
+useless in its best case (yngboardcommand R11.3). A run never meets
+this: the line that brought it here is in that file.
 
 **A failed operation writes nothing.** When any of the four fails — a
 rate limit, an expired login, an outage — leave the existing
@@ -382,6 +459,14 @@ the issue names would be a dead link from there:
 ../<the Epic worktree's folder name>/docs/specs/<feature>/
 ```
 
+`epic.spec` is `null` where that worktree is not on disk: a merged
+Epic's worktree is removed ([track.md](track.md)), and
+`/yngorchestrator board` reads `worktree list` for it and makes none —
+nothing falls through to [worktree.md](worktree.md) for a page
+(yngboardcommand R2.5). The board renders without the spec link, as it
+does for any absent value, and the rest of it is unaffected: a closed
+Epic's board is a record of what was delivered (yngboardcommand R4.4).
+
 `epic.board` is the Epic's own board, beside this one in the same
 folder: the bare file name `yngboard-<epic>.html`, since every board
 sits in `.yngaiplaybook/`. It is the one link up a slice board carries
@@ -514,10 +599,24 @@ the run's own words:
 The Epic's run log (#<epic>), filtered to the lines naming #<slice>.
 ```
 
+Where the log **does not exist at all**, `runlogNote` is the one line
+that says so, on a board of any kind, and `runlog` is `[]` beside it
+(yngboardcommand R11.1, R11.4):
+
+``` text
+No run has been logged for this issue yet.
+```
+
+On a slice board it replaces the filtered-log line rather than joining
+it: with no log there is no filtering to explain, and the plainer fact
+is the one the reader needs. The board is otherwise whole — the
+provider gave it the table (step 1).
+
 `runlogNote` is `null` where there is nothing to say about the log: an
-Epic's board and a standalone's show their own log whole. The template
-prints the note above the log and writes none of its own, as it writes
-none of anything (R7.2).
+Epic's board and a standalone's show their own log whole, and there is
+a log. The template prints the note above the log and writes none of
+its own, as it writes none of anything (R7.2); it prints one with no
+log beneath it, which is what an unlogged issue's board has.
 
 Done when the payload holds every key of R6.1, in that order, with
 yngboardcommand R7's three beside them, under `schema: 3`.
@@ -656,6 +755,12 @@ already on disk from an earlier run does not count — this run opens at
 its own first write.
 
 With `write`, open nothing, here or anywhere.
+
+`/yngorchestrator board` is `open` whatever the config says
+(yngboardcommand R10.2), and it writes once, so it always opens. The
+line naming which board it opened and which issue it is about belongs
+to the command, not here (*Say which board, and which issue* in
+locate.md): this file prints no line of its own for a write.
 
 Done when the board is open, or the person has its path, or this run
 has already opened one.
