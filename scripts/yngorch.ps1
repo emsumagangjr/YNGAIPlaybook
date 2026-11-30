@@ -884,5 +884,6 @@ Write-Host 'Done. Next:'
 Write-Host "  - Set auto-promote (Gate 1) and your merge rules (Gate 2) in $config"
 Write-Host '  - Anywhere in the project, start Claude Code and run: /yngorchestrator <issue>; each run opens in its own instance'
 Write-Host '  - To pick up a run again: /yngorchestrator continue'
-Write-Host '  - To see where a run has got to, in any worktree: yngboard'
+Write-Host '  - To see where a run has got to, in any worktree: yngboard (the board on disk)'
+Write-Host '  - To refresh a board, which yngboard cannot do: /yngorchestrator board'
 Write-Host '  - After creating a new worktree, run this script again to link it.'

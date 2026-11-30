@@ -48,6 +48,8 @@ skills/yngorchestrator/scoped.md        a slice run writes both boards (R8)
 skills/yngorchestrator/web/template.html  a slice board's interim reports in full (R7)
 scripts/yngboard.ps1, scripts/yngboard.sh  branch maps to an issue; names the command (R12)
 INSTALL.md, README.md, guides/epic-workflow.md  the command, the slice board (R14)
+templates/yngorchestratorconfig.yml     run-board governs a run; the command ignores it (R10.4)
+templates/yngaiplaybookreadme.md        boards per issue, and the same on run-board (R14.7)
 VERSION, CHANGELOG.md, SKILL.md metadata  1.17.0 (R15)
 ```
 
@@ -123,9 +125,12 @@ forbidden outright:
     second writer is no less wrong because the file is absent. Either
     way nothing is written and the command ends there: it neither
     waits for the lock nor offers to clear it, since only the person
-    deletes one. Where it opened the board on disk, R4.3's line names
-    that board beside this one; where it opened nothing, this line is
-    the whole answer.
+    deletes one. Either line names the lock's **own path**, since the
+    person who finds that lock stale is the one who deletes that file,
+    and looking the path up is the only work the line can save them.
+    Where it opened the board on disk, R4.3's line names that board
+    beside this one; where it opened nothing, this line is the whole
+    answer.
 3.  **Lock absent**: gather, write and open as `board.md` does.
 4.  One writer stays one writer. A running dispatcher rewrites that
     board at every batch of events (R9); a second writer underneath it
@@ -324,8 +329,13 @@ forbidden outright:
     `board.md` step 6 opens it by the rule it already has (R1.4).
 3.  `run-board: no` therefore means "no board unless I ask for one",
     which is a usable setting rather than a dead one.
-4.  The setting's documentation says this plainly, in the config
-    template and in `INSTALL.md`.
+4.  The setting's documentation says this plainly, in four places: the
+    `run-board` block of `templates/yngorchestratorconfig.yml`, whose
+    *Decides* opens on what a **run** does unasked and whose *Not
+    decided here* names the command that ignores it; `INSTALL.md`,
+    where `no` reads **"no board unless I ask"**; the guide's section
+    25; and `templates/yngaiplaybookreadme.md`, the settings table
+    `yngorch` writes into every project.
 
 ## R11 An issue with no run log
 
@@ -401,7 +411,15 @@ wording, not its rule.*
     it is about.
 2.  **Worktree**, not "workspace": the unit a person stands in is a
     worktree, and a Herdr space is the window around one. The guide,
-    the skill and the command's own messages say worktree.
+    the skill and the command's own messages say worktree. Where the
+    guide called a worktree a workspace it now says worktree, or says
+    what it meant (`main` "is not where features are developed", the
+    Epic worktree "is where all slices belonging to the Epic are
+    integrated"). Two uses
+    stay, neither of them the unit a person stands in: the **herdr
+    CLI's** own `workspace`, which is that product's word for the
+    window it opens and the noun its commands take, and **Bitbucket's**
+    `<workspace>/<repo>` path form, which is that provider's.
 3.  The bare word "status" stays banned as a label or column heading
     (ynghandback R16.3, yngboard R11.3).
 4.  No root `GLOSSARY.md`. These definitions live here, and the
@@ -410,14 +428,45 @@ wording, not its rule.*
 
 ## R14 Documentation
 
-1.  `guides/epic-workflow.md`, section 25's subsection: the command,
-    the three kinds of board, and that a slice board is deliberately
-    redundant.
-2.  `README.md`: `/yngorchestrator board` beside `yngboard`.
-3.  `INSTALL.md`: the command, and `run-board: no` described as "no
-    board unless I ask" (R10.3).
-4.  Every place that describes `yngboard` says what it cannot do —
-    refresh — and names the command that can.
+1.  `guides/epic-workflow.md`, section 25's *Run board* subsection
+    carries the command, the three kinds of board and the slice
+    board's deliberate redundancy. Its file table names a board for
+    the **issue** it is about, `yngboard-<issue>.html`, and two tables
+    beside it give the three kinds and who writes which (R6, R8); the
+    sentence "A slice run writes its Epic's board ... and never a
+    board of its own" is gone with the requirement it restated (R5.2).
+    The subsection's prose on the command — the two forms, the branch
+    table, what it never does, the one line naming the board and its
+    issue, and the lock — sits at the end, after `yngboard`, so a
+    reader meets the file, then the command that opens it, then the
+    command that refreshes it. Section 25's file list names `board` as
+    one of `locate.md`'s arguments, and its *Run* subsection names it
+    beside `continue`.
+2.  **Run-only becomes *No automatic refresh***: no hook, no watcher,
+    no scheduled refresh, no daemon. A person typing a command is not
+    a watcher, so `/yngorchestrator board` takes nothing from the
+    rule — between runs nothing moves by itself, and a board asked for
+    is how a person sees that. This amends yngboard R1.6, whose words
+    were that nothing refreshes a board between runs.
+3.  The guide's closing claim becomes: `yngorch` gains no command,
+    flag or subcommand for a board, and the refreshing command is the
+    agent's, in Claude Code. "Nothing outside a run regenerates a
+    board or calls the provider" was true of 1.16.0 and is not true of
+    this feature.
+4.  `README.md` names `/yngorchestrator board` beside `yngboard`, in
+    the quick start and in its tree of `scripts/`.
+5.  `INSTALL.md` carries the command and describes `run-board: no` as
+    **"no board unless I ask"** (R10.3).
+6.  Every place that describes `yngboard` says what it cannot do —
+    refresh — and names the command that can: `README.md`,
+    `INSTALL.md`, `guides/epic-workflow.md`,
+    `templates/yngorchestratorconfig.yml`,
+    `templates/yngaiplaybookreadme.md`, the two scripts' own headers
+    and no-board lines (R12.3), and the installer's closing lines.
+7.  `templates/yngaiplaybookreadme.md` names boards per issue and
+    carries the three kinds, because `yngorch` rewrites it into every
+    project's `.yngaiplaybook/` on each install and it is where a
+    person reads what each file in that folder is.
 
 ## R15 Version
 

@@ -177,16 +177,18 @@ there is nothing for it to serialise (yngboardcommand R2.2).
 | an Epic's or a standalone's | present, no board on disk | writes nothing and opens nothing; says so in one line       |
 
 ``` text
-A run is working on this log (#<log>): this board is as fresh as that run's last write.
-A run holds this log (#<log>) and has not written its board yet, so there is nothing to open.
+A run is working on this log (#<log>): this board is as fresh as that run's last write. Lock: <root>/.yngaiplaybook/yngorchestratorruns/<log>.lock
+A run holds this log (#<log>) and has not written its board yet, so there is nothing to open. Lock: <root>/.yngaiplaybook/yngorchestratorruns/<log>.lock
 ```
 
-One line, and nothing is written. The command neither waits for the
-lock nor offers to clear it: only the person deletes a lock, once they
-know no run holds it (*The lock* in SKILL.md). Where you opened the
-board that was there, locate.md's line names it beside this one; where
-you opened nothing, this line is the whole answer (*Say which board,
-and which issue* there).
+One line, and nothing is written. It names the lock's own path,
+because a person who finds that lock stale deletes that file, and
+looking the path up is the only work this line can save them. The
+command neither waits for the lock nor offers to clear it: only the
+person deletes a lock, once they know no run holds it (*The lock* in
+SKILL.md). Where you opened the board that was there, locate.md's line
+names it beside this one; where you opened nothing, this line is the
+whole answer (*Say which board, and which issue* there).
 
 **One writer stays one writer** (yngboardcommand R3.4). A running
 dispatcher rewrites that board at every batch of events (*The board*

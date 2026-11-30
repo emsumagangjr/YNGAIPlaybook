@@ -41,9 +41,10 @@
 #           mark is the label workflow:ready-for-agent ("Agent-Ready").
 #   Gate 2  the decision to merge a pull request.
 #   Run board
-#           what a run writes as it goes: one HTML file per Epic,
-#           showing every slice of it, where each one has got to, and
-#           which of them need you. See run-board below.
+#           what a run writes as it goes: one HTML file per issue - an
+#           Epic's, a slice's own, or a standalone issue's - showing
+#           where the work has got to and what needs you. See run-board
+#           below.
 
 
 # --- Setting: provider -------------------------------------------------------
@@ -217,18 +218,27 @@ remote-control: yes
 
 
 # --- Setting: run-board ------------------------------------------------------
-# Decides: whether a run writes its run board as it goes, and whether it
-#   opens that board in your browser. Not a gate: the board only shows
-#   where the run has got to. It never changes an issue, a label or a
-#   pull request, and the list the run tells you at the end is the same
-#   whatever you set here.
+# Decides: what a run does about its run board without being asked -
+#   whether it writes the board as it goes, and whether it opens that
+#   board in your browser. It governs a run and nothing else. Not a gate:
+#   the board only shows where the run has got to. It never changes an
+#   issue, a label or a pull request, and the list the run tells you at
+#   the end is the same whatever you set here.
+# Not decided here: /yngorchestrator board, the command you type in
+#   Claude Code to call a board up. It ignores this setting, no
+#   included, and always gathers a board fresh, writes it and opens it:
+#   a command you typed by name is you asking, which is not the same as
+#   a run doing it unasked. So no below means "no board unless I ask",
+#   not "no boards".
 # Values:
-#   write  the run writes the board at every run-log event and opens
-#          nothing. Open it when you want it: leave a tab on it and
-#          reload, or type yngboard. (default)
+#   write  the run writes the board after every batch of run-log events
+#          and opens nothing. Open it when you want it: leave a tab on it
+#          and reload, or type yngboard, which opens the board on disk
+#          and cannot refresh it. (default)
 #   open   the run writes the same board, and opens it in your default
 #          browser once, at that run's first write.
-#   no     the run writes no board at all.
+#   no     the run writes no board of its own at all. /yngorchestrator
+#          board still writes and opens one whenever you ask for it.
 # Default: write, not open. The board is now written from the start of a
 #   run rather than at its end, so open raises a browser window near the
 #   start of every run, including a run that turns out to have nothing

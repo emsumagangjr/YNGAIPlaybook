@@ -243,9 +243,10 @@ existing folder.
     the template is not a warning: pass it on. The project's playbook files
     go in `<root>/.yngaiplaybook/`: the config
     (`yngorchestratorconfig.yml`), the run logs and locks
-    (`yngorchestratorruns/`), the run boards a run writes as it goes
-    (`yngboard-<n>.html`), and a `README.md` explaining them, which
-    the installer rewrites every time. Upgrading from 1.1.0-1.4.0, it
+    (`yngorchestratorruns/`), the run boards a run writes as it goes,
+    one per issue (`yngboard-<issue>.html`), and a `README.md`
+    explaining them, which the installer rewrites every time.
+    Upgrading from 1.1.0-1.4.0, it
     moves `<root>/.yngorchestrator/` (1.2.0-1.4.0) or
     `<root>/.orchestrator/` (1.1.0) into `<root>/.yngaiplaybook/`, config
     and run logs kept, one `moved` line per item; from 1.1.0, when the
@@ -257,11 +258,13 @@ existing folder.
 
     It also installs two commands for the person, in `~/.local/bin`:
     `yngv`, the file viewer, and `yngboard`, which opens a worktree's
-    run board with it (Windows: `yngv.ps1` and `yngboard.ps1`, each
-    with a `.cmd` shim, with the folder added to their user PATH when
-    missing). `-BinDir <path>` / `--bin-dir <path>` puts both
-    somewhere else. On macOS/Linux a `note` line with an
-    `export PATH=...` line means the folder is not on PATH: give the
+    run board with it as that board stands — it cannot refresh one,
+    and `/yngorchestrator board` is the command that does (Windows:
+    `yngv.ps1` and `yngboard.ps1`, each with a `.cmd` shim, with the
+    folder added to their user PATH when missing). `-BinDir <path>` /
+    `--bin-dir <path>` puts both somewhere else. On macOS/Linux a
+    `note` line with an `export PATH=...` line means the folder is not
+    on PATH: give the
     person that line, and leave their shell startup file alone. When
     the person wants neither, add `-SkipViewer` / `--skip-viewer`,
     which leaves out `yngboard` too: `yngboard` opens a board with
@@ -369,8 +372,10 @@ existing folder.
 
     It also puts two commands in `~/.local/bin`: `yngv`, the file
     viewer, and `yngboard`, which opens this worktree's run board with
-    it (*What a run leaves you* below). On Windows it adds that folder
-    to your user PATH; on macOS/Linux it prints the
+    it as that board stands; it cannot refresh one, and
+    `/yngorchestrator board` is the command that does (*What a run
+    leaves you* below). On Windows it adds that folder to your user
+    PATH; on macOS/Linux it prints the
     `export PATH=...` line to add when the folder is not on PATH. Open a
     new terminal afterwards. `-BinDir <path>` / `--bin-dir <path>` puts
     both somewhere else. Add `-SkipViewer` / `--skip-viewer` to
@@ -553,30 +558,39 @@ clone until you have checked the new one:
 
     **What a run leaves you.** Every run ends by telling you what is
     waiting on you. As it goes, it also writes a **run board**: one
-    self-contained HTML file per run log, in
-    `<root>/.yngaiplaybook/` beside the config and the run logs.
-    `yngboard-<n>.html` is one run log's board, `<n>` being that log's
-    number — an Epic's number, or a standalone issue's own — and it is
-    rewritten at every run-log event, with one table showing every
-    slice, where each one is, what each needs from you, and the latest
-    line each working agent has reported. The board is an addition to
-    the list the run prints, never a replacement: that printed list is
-    what reaches you over Remote Control, where a `file://` path is no
-    use to you. It is also run-only: nothing watches the provider and
-    nothing refreshes a board between runs, so it is current as of the
-    last event of the last run, which is what its timestamp says. One
-    key, yours:
+    self-contained HTML file per issue, in `<root>/.yngaiplaybook/`
+    beside the config and the run logs. `yngboard-<issue>.html` is the
+    board of the issue it is **about**, and there are three kinds —
+    an Epic's board, a slice's own board, and a standalone issue's.
+    Each is rewritten after every batch of run-log events, with one
+    table showing every slice, where each one is, what each needs from
+    you, and the latest line each working agent has reported. A slice's
+    own board is that one slice's row opened out, with its interim
+    reports in full: redundant beside its Epic's board, and
+    deliberately so, since the Epic's other rows are other problems.
+    The board is an addition to the list the run prints, never a
+    replacement: that printed list is what reaches you over Remote
+    Control, where a `file://` path is no use to you. Nothing
+    refreshes a board by itself — no hook, no watcher, no scheduled
+    refresh, no daemon — so it is current as of the last event of the
+    last run, which is what its timestamp says. One key, yours:
 
     ``` yaml
     run-board: write  # write | open | no; absent, empty or any other value: write
     ```
 
-    - `write` — the run writes the board at every event and opens
-      nothing. The default. Leave a browser tab on the board and
-      reload it, or type `yngboard`.
+    - `write` — the run writes the board after every batch of events
+      and opens nothing. The default. Leave a browser tab on the board
+      and reload it, or type `yngboard`.
     - `open` — the run writes the same board, and opens it in your
       default browser once, at that run's first write.
-    - `no` — the run writes no board at all.
+    - `no` — **no board unless I ask**: the run writes no board of its
+      own, and `/yngorchestrator board` still writes and opens one
+      whenever you ask for it.
+
+    The key governs what a **run** does without being asked.
+    `/yngorchestrator board` ignores it, `no` included: a command you
+    typed by name is you asking.
 
     `handback-page:` is the setting's former name, from 1.15.0, and is
     still honoured: with no `run-board:` key beside it, its value is
@@ -585,33 +599,50 @@ clone until you have checked the new one:
     `write` only when your config carries neither key, and never
     changes a value you set.
 
-    To open a board, type `yngboard`, which the installer puts on your
-    PATH beside `yngv`:
+    To open the board already on disk, type `yngboard`, which the
+    installer puts on your PATH beside `yngv`:
 
     ``` bash
     yngboard
     ```
 
     It takes no argument, `-h` / `--help` aside, which prints its own
-    header. In a worktree whose branch names an issue
-    (`epic/<n>-`, `slice/<n>-` or `fix/<n>-`) it opens that log's
-    board — a slice's board is its Epic's — and at the project root,
-    or on `main`, it opens the most recently written one; with none
-    written for that log it says so in one line and names the run that
-    would write one. It opens a file and nothing else: no provider
-    call, no regeneration, no write. It hands the board to `yngv`, and
-    `YNGV_HTML_BROWSER=no` makes it name the board's path and open
-    nothing. `yngv` opens a board by path too, and prints any file's
-    own source in the terminal with `-Console` / `-c`:
+    header. In a worktree whose branch names an issue (`epic/<n>-`,
+    `slice/<n>-` or `fix/<n>-`) it opens **that issue's own** board —
+    in a slice worktree, that slice's board, never its Epic's — and at
+    the project root, or on `main`, it opens the most recently written
+    one; with none written for that issue it says so in one line,
+    names `/yngorchestrator board`, and opens nothing. **What it
+    cannot do is refresh a board.** It opens a file and nothing else:
+    no provider call, no gather, no regeneration, no write, so the
+    board it opens is as old as the timestamp on the page. It hands
+    the board to `yngv`, and `YNGV_HTML_BROWSER=no` makes it name the
+    board's path and open nothing. `yngv` opens a board by path too,
+    and prints any file's own source in the terminal with `-Console` /
+    `-c`:
 
     ``` bash
-    yngv <root>/.yngaiplaybook/yngboard-<n>.html
+    yngv <root>/.yngaiplaybook/yngboard-<issue>.html
     ```
 
-    Nothing outside a run regenerates a board or calls the provider,
-    and `yngorch` gains no command or flag for it: a board too old to
-    trust is refreshed by starting a run (guide, section 25, *Run
-    board*).
+    The command that refreshes one is **`/yngorchestrator board`**, in
+    Claude Code: it gathers the board fresh from the provider, writes
+    it and opens it, and then ends, starting no run.
+
+    ``` text
+    /yngorchestrator board          the board for the worktree you are in
+    /yngorchestrator board 182      that issue's board, from any worktree
+    ```
+
+    With no number, the worktree you are standing in decides by its
+    branch: `epic/<n>-` takes the Epic's board, `slice/<n>-` that
+    slice's own, `fix/<n>-` the standalone's; at the project root, or
+    on `main`, it asks you for a number. It names in one line which
+    board it opened and which issue that board is about. Where a run
+    holds that log's lock it writes nothing and says so, one writer
+    staying one writer. `yngorch` gains no command or flag for a
+    board: the refreshing command is the agent's (guide, section 25,
+    *Run board*).
 
 2.  **Start an Epic:** create its issue, in the issues repo when you
     have one, marked as an Epic: the `epic` label on GitHub and
