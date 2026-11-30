@@ -64,7 +64,11 @@ VERSION, CHANGELOG.md, SKILL.md metadata  1.17.0 (R15)
     no positional verb.
 3.  The run is `locate.md` steps 1 to 4, then [board.md](board.md),
     then it ends. Steps 5, 6 and 7 of locate.md do not run, and no
-    step of `SKILL.md` does.
+    step of `SKILL.md` does. `locate.md` carries it as a section of
+    its own, *The `board` command*, between step 4 and step 5, so the
+    short-circuit is where it happens: step 2 holds `<board only>`
+    with `<n>`, and that section is the only way out of the file that
+    is not step 7.
 4.  It opens the board however `board.md` step 6 opens one, whatever
     `<run-board>` says (R10).
 
@@ -89,27 +93,49 @@ forbidden outright:
     lose interim reports from the run log permanently. A board this
     command writes during a live run may therefore lag the
     dispatcher's by one drain, and that is the correct trade: a board
-    is a rendering, and corrupting the log to freshen one is not a
-    trade worth making.
+    is a rendering, the lag is one drain and closes itself at the
+    dispatcher's next batch (R9.1), and corrupting the log to freshen
+    one is not a trade worth making.
 5.  **It never creates a branch or a worktree.** It does not reach
-    [worktree.md](worktree.md).
+    [worktree.md](worktree.md), and it removes none either: the sweep
+    of deferred removals belongs to `continue` (yngorchestrator
+    R61.2), which `board` is not. Where the Epic's worktree is gone —
+    a merged Epic's is removed — the board renders with `epic.spec`
+    null; the worktree and its spec folder are read from
+    `worktree list` and never made.
 6.  **It never changes an issue.** It does not run `locate.md` step 6,
     so a closed issue is never offered a reopen (R4.4).
 
 ## R3 When a run holds the lock
 
 1.  Before writing, the command reads
-    `yngorchestratorruns/<log>.lock` for the board's own log.
+    `yngorchestratorruns/<log>.lock` for the board's own log. The
+    check is the command's and a run makes it never: a run arrives at
+    `board.md` holding that lock itself, and it is the one writer the
+    lock exists to keep. It is read and never taken (R2.2), and read
+    before `board.md` step 1, so a board that defers costs no provider
+    call either.
 2.  **Lock present**: write nothing. Open the board on disk, and say in
     one line that a run is working on this log and the board is as
-    fresh as that run's last write.
+    fresh as that run's last write. **Where no board is on disk**, say
+    so in one line — a run holds this log and has not written its
+    board yet, so there is nothing to open — and open nothing. A
+    second writer is no less wrong because the file is absent. Either
+    way nothing is written and the command ends there: it neither
+    waits for the lock nor offers to clear it, since only the person
+    deletes one. Where it opened the board on disk, R4.3's line names
+    that board beside this one; where it opened nothing, this line is
+    the whole answer.
 3.  **Lock absent**: gather, write and open as `board.md` does.
 4.  One writer stays one writer. A running dispatcher rewrites that
     board at every batch of events (R9); a second writer underneath it
     would serve no one, and the running board is seconds old.
-5.  A lock belongs to a log, so a slice board whose Epic's log is
-    locked is still written: the lock names the Epic's log, and the
-    slice's board is its own file. Only the Epic's board defers.
+5.  A lock belongs to a log, not to a board, so a slice board whose
+    Epic's log is locked is still written: the lock names the Epic's
+    log, the slice's board is its own file, and the dispatcher holding
+    that lock writes no slice board at all (R8.2). A slice has no log
+    of its own — a slice's log is its Epic's — so no lock names a
+    slice board's own log. Only the Epic's board defers.
 
 ## R4 Which board the command opens
 
@@ -125,14 +151,26 @@ forbidden outright:
     | `fix/<n>-`        | the standalone's, `<n>` |
     | `main`, or the root | `<n>` is required  |
 
+    From the root, or a worktree whose branch names no issue, the
+    command stops and asks for an `<n>`, naming
+    `/yngorchestrator board <n>`. It picks no run: `locate.md` step
+    3's *Pick a run* is `continue`'s, and a board is not a run.
+
 2.  With `<n>`, that issue's board, whatever worktree the session is
     in. The kind comes from `locate.md` step 4 as it always does.
 3.  The command names, in one line, which board it opened and which
     issue it is about: from a slice worktree a person could otherwise
-    not tell a slice board from its Epic's.
+    not tell a slice board from its Epic's. The kind is step 4's word
+    (R13.1) and the path is the board's own. Where nothing was
+    opened — a run holds the log and has written no board (R3.2), a
+    gather failed, the template placeholder was missing — `board.md`'s
+    own line is the whole answer and this one is not added.
 4.  A **closed** issue's board renders as a record. #135 and #155 are
     closed and both have boards worth reading; refusing them would make
-    the command useless for everything already delivered.
+    the command useless for everything already delivered. It renders
+    as a record because step 6, which offers the reopen, is one of the
+    steps that do not run (R1.3, R2.6), not because anything tests for
+    `closed`.
 
 ## R5 A slice has its own board
 
@@ -280,7 +318,10 @@ forbidden outright:
 1.  `run-board` governs what a **run** does without being asked:
     `write`, `open` or `no` (yngboard R8.1).
 2.  **`/yngorchestrator board` ignores it**, including `no`: a command
-    typed by name is the person asking. It writes and opens.
+    typed by name is the person asking. It writes and opens. It
+    reaches `board.md` with `<run-board>` read as **`open`** whatever
+    `locate.md` step 3 read, and its one write is its first write, so
+    `board.md` step 6 opens it by the rule it already has (R1.4).
 3.  `run-board: no` therefore means "no board unless I ask for one",
     which is a usable setting rather than a dead one.
 4.  The setting's documentation says this plainly, in the config
@@ -289,16 +330,23 @@ forbidden outright:
 ## R11 An issue with no run log
 
 1.  The command renders a board for an issue whose
-    `yngorchestratorruns/<n>.md` does not exist: `runlog` is `[]`,
-    every `dispatchedAt` is null, and no slice carries an interim
-    report.
+    `yngorchestratorruns/<n>.md` does not exist: a missing log is read
+    as an empty one, so `runlog` is `[]`, every `dispatchedAt` is
+    null, no slice carries an interim report and `interim` is `[]`.
+    Only the command meets this; a run's own log holds the line that
+    brought it to `board.md`.
 2.  The provider still has the slices, their labels, their pull
     requests and their `Depends on:` lines, which is the whole table.
 3.  The moment before a run starts is exactly when a person wants to
     see what is about to happen, so refusing here would make the
     command useless in its best case.
 4.  The board says, in one line, that no run has been logged for this
-    issue.
+    issue. That line is **`runlogNote`** (R7.6), which is the one line
+    about the log and is already rendered above it; on a slice board
+    it replaces the filtered-log line rather than joining it, there
+    being no filtering to explain where there is no log. The template
+    gains nothing: it prints the note it is given, with no log beneath
+    it.
 
 ## R12 `yngboard`, the terminal command
 

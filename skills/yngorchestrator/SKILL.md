@@ -393,10 +393,12 @@ Epic is closed there if the merge left it open (R12.2).
 The list above stays first and stays whole, because it is what reaches
 the person over Remote Control, where a `file://` path is useless
 (yngboard R1.4). Add one line below it naming the run's board, which
-every event of this run has rewritten (*The board* above):
+every event of this run has rewritten (*The board* above). Every board
+is named for the issue it is about (*Which board this run writes* in
+[board.md](board.md)), and an Epic run's board is the Epic's:
 
 ``` text
-Run board: <root>/.yngaiplaybook/yngboard-<log>.html — every slice, its state and what it needs. Type yngboard to open it.
+Run board: <root>/.yngaiplaybook/yngboard-<issue>.html — every slice, its state and what it needs. Type yngboard to open it.
 ```
 
 Where no board has been written, leave that line out: the list above
