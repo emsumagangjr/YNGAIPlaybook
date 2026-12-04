@@ -340,7 +340,9 @@ existing folder.
       `herdr-app do layout.switch '{"name":"main"}'` goes back. Run it
       again with `-SpacesView` / `--spaces-view project` only if they
       say yes; without a `spaces-view:`, nothing is installed and the
-      sidebar stays as Herdr ships it.
+      sidebar stays as Herdr ships it. The flag also writes over a
+      `spaces-view:` already set, so a machine that declined once can
+      still be grouped without opening the config by hand.
     - On a first install: `auto-promote:` is `no` and their merge
       rules are all `required`. Ask whether they want plan approval to
       promote the agent slices (`auto-promote: yes`) and any merge path
@@ -576,7 +578,10 @@ clone until you have checked the new one:
     On an install with no `spaces-view:` yet, `yngorch` asks when it
     finds the Herdr app, and **Enter declines**, because it writes
     outside this project and changes what you are looking at;
-    `-SpacesView` / `--spaces-view <value>` sets it without asking.
+    `-SpacesView` / `--spaces-view <value>` sets it without asking,
+    and writes over a value already set -- the one key a flag
+    overrides, so a machine that declined can be grouped by running
+    the install again with it.
     Nothing of Herdr's is changed or removed, and one command goes
     back:
 

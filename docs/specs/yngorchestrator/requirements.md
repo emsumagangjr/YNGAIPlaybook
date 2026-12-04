@@ -1487,12 +1487,22 @@ playbook ships a sidebar that gathers them, and the install offers it.
         ask (R56.2's test), it asks;
     -   when it cannot ask, it writes nothing and prints a `note`
         naming the flag; without the Herdr app it says nothing here.
-    A value already set is kept and reported, never changed, the
-    flag's differing value named as not written; a value that is
-    neither stays, with a warning that the sidebar is left as Herdr
-    ships it. The key is written as `issues:` is (R31.2), just after
-    the template's `# spaces-view:` placeholder. When R24.2 holds,
-    nothing is asked, and a flag's value is reported as skipped.
+    A value already set is kept and reported when the flag is absent
+    or agrees with it. **The flag overrides a kept value**: given and
+    differing, it is written over and reported as `wrote`, naming
+    what the value was; writing `herdr` adds a `note` that an
+    installed sidebar is left where it is, with the command that goes
+    back. This is the one way to change the key without opening the
+    config, and without it a machine that declined once could never
+    be grouped by a later install. A value that is neither of the two
+    stays with a warning that the sidebar is left as Herdr ships it
+    when no flag is given, and is written over like any other when
+    one is. `launcher:` keeps the older rule (R56.2) and is never
+    overridden by its flag: it changes where runs open, not how a
+    sidebar looks. The key is written as `issues:` is (R31.2), just
+    after the template's `# spaces-view:` placeholder. When R24.2
+    holds, nothing is asked, and a flag's value is reported as
+    skipped.
 3.  **The question** shows the shape it makes, says it writes into the
     Herdr app's own home for every project and not into this one, and
     gives the command that goes back. Enter declines: it changes what

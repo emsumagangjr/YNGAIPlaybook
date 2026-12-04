@@ -51,11 +51,12 @@
          run, when herdr or the Herdr app is found and the install runs
          in a terminal it can ask in. Otherwise nothing is asked or
          written, and each run detects one.
-         Write the config's spaces-view: key the same way, only if it has
-         no value yet: from -SpacesView, or else by asking whether the
-         Herdr app's Spaces sidebar should gather its spaces under one
-         header per project. Asked only when the Herdr app is found;
-         Enter declines.
+         Write the config's spaces-view: key if it has no value yet,
+         or whenever -SpacesView is given, which writes over a kept
+         value (the only key a flag overrides): from the flag, or
+         else by asking whether the Herdr app's Spaces sidebar should
+         gather its spaces under one header per project. Asked only
+         when the Herdr app is found; Enter declines.
       4. Add the two exclude lines to .bare\info\exclude, only if missing.
       5. Copy yngshared.ps1 into the project root and link every worktree,
          and .shared\.claude\ into the root's own .claude\.
@@ -132,8 +133,9 @@
 .PARAMETER SpacesView
     project or herdr: whether the Herdr desktop app's Spaces sidebar
     gathers its spaces under one header per project. Written into the
-    config's spaces-view: key only when it has no value yet, without
-    asking; a value already there is kept. project also installs the
+    config's spaces-view: key when it has no value yet, without asking,
+    and over a value already there whenever this flag is given -- the
+    one key a flag overrides. project also installs the
     sidebar in step 7; herdr installs nothing and asks nothing. Any other
     value stops the install before anything is written.
 
@@ -832,18 +834,28 @@ else {
         Set-ConfigValue $config 'launcher' $choice
         Step 'wrote' "launcher: $choice (your choice)"
     }
-    # spaces-view:, only while it has no value (spec R63.2): from
-    # -SpacesView, else asked when the Herdr app is found and there is a
-    # console to ask in. Without the app there is nothing to group.
+    # spaces-view: (spec R63.2): from -SpacesView, else asked when the Herdr
+    # app is found and there is a console to ask in. Without the app there is
+    # nothing to group. A value already set is kept -- unless -SpacesView is
+    # given and says otherwise, which writes over it: the flag is the one way
+    # to change this key without opening the config, and a machine that
+    # declined once could not be grouped by any later install without it.
     $spacesKept = Get-ConfigValue $config 'spaces-view'
-    if ($spacesKept) {
-        $not = if ($SpacesView -and $SpacesView -ne $spacesKept.ToLower()) { "; -SpacesView $SpacesView not written" } else { '' }
-        Step 'kept' "spaces-view: $spacesKept (yours$not)"
+    $spacesFlag = $PSBoundParameters.ContainsKey('SpacesView')
+    if ($spacesKept -and (-not $spacesFlag -or $SpacesView -eq $spacesKept.ToLower())) {
+        Step 'kept' "spaces-view: $spacesKept (yours)"
         if ($spacesViewNames -notcontains $spacesKept.ToLower()) {
             Step 'warning' "spaces-view: '$spacesKept' is not one of $($spacesViewNames -join ', '); the Spaces sidebar is left as Herdr ships it"
         }
     }
-    elseif ($SpacesView) {
+    elseif ($spacesKept) {
+        Set-ConfigValue $config 'spaces-view' $SpacesView
+        Step 'wrote' "spaces-view: $SpacesView (from -SpacesView, was $spacesKept)"
+        if ($SpacesView -eq 'herdr') {
+            Step 'note' 'an installed sidebar is left where it is; to go back to Herdr''s own, with the app open: herdr-app do layout.switch ''{"name":"main"}'''
+        }
+    }
+    elseif ($spacesFlag) {
         Set-ConfigValue $config 'spaces-view' $SpacesView
         Step 'wrote' "spaces-view: $SpacesView (from -SpacesView)"
     }

@@ -47,10 +47,12 @@
 #      run, when herdr or the Herdr app is found and the install runs in
 #      a terminal it can ask in. Otherwise nothing is asked or written,
 #      and each run detects one.
-#      Write the config's spaces-view: key the same way, only if it has no
-#      value yet: from --spaces-view, or else by asking whether the Herdr
-#      app's Spaces sidebar should gather its spaces under one header per
-#      project. Asked only when the Herdr app is found; Enter declines.
+#      Write the config's spaces-view: key if it has no value yet, or
+#      whenever --spaces-view is given, which writes over a kept value
+#      (the only key a flag overrides): from the flag, or else by asking
+#      whether the Herdr app's Spaces sidebar should gather its spaces
+#      under one header per project. Asked only when the Herdr app is
+#      found; Enter declines.
 #   4. Add the two exclude lines to .bare/info/exclude, only if missing.
 #   5. Copy yngshared.sh into the project root and link every worktree,
 #      and .shared/.claude/ into the root's own .claude/.
@@ -116,9 +118,10 @@
 #                  stops the install before anything is written.
 #   --spaces-view  project or herdr: whether the Herdr desktop app's Spaces
 #                  sidebar gathers its spaces under one header per project.
-#                  Written into the config's spaces-view: key only when it
-#                  has no value yet, without asking; a value already there
-#                  is kept. project also installs the sidebar in step 7;
+#                  Written into the config's spaces-view: key when it has
+#                  no value yet, without asking, and over a value already
+#                  there whenever this flag is given -- the one key a flag
+#                  overrides. project also installs the sidebar in step 7;
 #                  herdr installs nothing and asks nothing. Any other value
 #                  stops the install before anything is written.
 #   --skip-labels  do not touch the repository's workflow states (labels, or
@@ -881,16 +884,23 @@ EOF
         set_config_value "$config" launcher "$launcher_choice"
         step wrote "launcher: $launcher_choice (your choice)"
     fi
-    # spaces-view:, only while it has no value (spec R63.2): from
-    # --spaces-view, else asked when the Herdr app is found and there is a
-    # terminal to ask in. Without the app there is nothing to group.
+    # spaces-view: (spec R63.2): from --spaces-view, else asked when the Herdr
+    # app is found and there is a terminal to ask in. Without the app there is
+    # nothing to group. A value already set is kept -- unless --spaces-view is
+    # given and says otherwise, which writes over it: the flag is the one way
+    # to change this key without opening the config, and a machine that
+    # declined once could not be grouped by any later install without it.
     spaces_kept=$(config_value "$config" spaces-view)
-    if [ -n "$spaces_kept" ]; then
-        not=""
-        [ -n "$spaces_view" ] && [ "$spaces_view" != "$(lower "$spaces_kept")" ] && not="; --spaces-view $spaces_view not written"
-        step kept "spaces-view: $spaces_kept (yours$not)"
+    if [ -n "$spaces_kept" ] && { [ -z "$spaces_view" ] || [ "$spaces_view" = "$(lower "$spaces_kept")" ]; }; then
+        step kept "spaces-view: $spaces_kept (yours)"
         if ! is_spaces_view "$(lower "$spaces_kept")"; then
             step warning "spaces-view: '$spaces_kept' is not one of ${spaces_view_names// /, }; the Spaces sidebar is left as Herdr ships it"
+        fi
+    elif [ -n "$spaces_kept" ]; then
+        set_config_value "$config" spaces-view "$spaces_view"
+        step wrote "spaces-view: $spaces_view (from --spaces-view, was $spaces_kept)"
+        if [ "$spaces_view" = herdr ]; then
+            step note "an installed sidebar is left where it is; to go back to Herdr's own, with the app open: herdr-app do layout.switch '{\"name\":\"main\"}'"
         fi
     elif [ -n "$spaces_view" ]; then
         set_config_value "$config" spaces-view "$spaces_view"
