@@ -205,9 +205,11 @@ merge:
 #   does. Only the Herdr app has a Spaces sidebar; the herdr CLI and
 #   terminal windows are not affected.
 # Values:
-#   project    yngorch installs the yng-spaces mod and a yng-main layout
-#              into the Herdr app's home, and asks an open window to show
-#              it (otherwise you pick yng-main yourself, once). The
+#   project    yngorch installs a mod and a yng-main layout into the
+#              Herdr app's home -- yng-spaces, or yng-sheet-side for the
+#              sheet layout of Herdr app 0.1.20 -- and asks an open
+#              window to show it (otherwise you pick yng-main yourself,
+#              once). The
 #              sidebar then gathers spaces under one header per project,
 #              each run's worktree under the project it belongs to:
 #

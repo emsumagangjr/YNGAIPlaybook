@@ -1,7 +1,7 @@
 # Epic Workflow: Bare Repository + Git Worktrees for Agentic Development
 
 > Compiled by Emeterio M. Sumagang Jr. · YNGSoftware (www.yngsoftware.com)  
-> Version 1.20.0 · Created 2026-09-16 · Part of [YNGAIPlaybook](../README.md)
+> Version 1.21.0 · Created 2026-09-16 · Part of [YNGAIPlaybook](../README.md)
 
 ## Purpose
 
@@ -2234,12 +2234,25 @@ home (`HERDR_APP_HOME`, else `~/.config/herdr-app`), per user and not
 per project, so every project you open in the app is grouped:
 
 ``` text
-mods/yng-spaces/       the sidebar itself, a clone of Herdr's own
-layouts/yng-main.json  Herdr's main layout, its sidebar block on that mod
+mods/<mod>/            the sidebar itself, a clone of Herdr's own
+layouts/yng-main.json  Herdr's main layout, its Spaces block on that mod
 ```
 
 The layout is built from the app's own `layouts/main.json` rather than
 shipped, so it carries whatever blocks the Herdr you have installed.
+Which mod depends on how that file draws its Spaces list, and the
+install looks every time it runs:
+
+| Herdr's `main.json`                                          | Mod installed    | What `yng-main.json` changes                       |
+|--------------------------------------------------------------|------------------|----------------------------------------------------|
+| A block of Herdr's own `spaces` mod (the app up to 0.1.18)   | `yng-spaces`     | That block, now on `yng-spaces`                    |
+| The sheet layout (the app from 0.1.20): one `sheet-side` mod in parts, the Spaces list its `spaces` part | `yng-sheet-side` | The Spaces block alone, now on `yng-sheet-side`; the top, Agents and footer parts stay on Herdr's `sheet-side` |
+| Anything else                                                | none             | Nothing: a `warning` names the file, and nothing is written |
+
+`yng-sheet-side` is Herdr's 0.1.20 `sheet-side` with only its Spaces
+list changed, so the sheet look stays: the Spaces heading, its
+"+ New space" button, the search row, and the rail when the sidebar is
+folded narrow.
 The install then sends the command that shows it, and prints it too,
 since `herdr-app` answers the console it was started from and a script
 cannot read its reply:
@@ -2254,7 +2267,8 @@ Herdr replaces its own mods and layouts on every start, and never
 touches a clone. That cuts both ways: the sidebar is yours and survives
 every Herdr update, and it does **not** gain what Herdr adds to its own
 sidebar afterwards. The install says so when the app has moved past the
-version the mod was taken from (`mod.json`'s `cloned_from.version`);
+version the mod it installed was taken from (that mod's `mod.json`,
+`cloned_from.version`);
 reinstalling with a newer playbook is what moves it on.
 
 Nothing of Herdr's is changed or removed, so going back is one command:

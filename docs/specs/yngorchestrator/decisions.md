@@ -270,3 +270,18 @@ Dated log of options refused, one line of why each.
   the person's once written, and another project's install may have
   put them there; the value only stops the reinstall, and going back
   is one documented command.
+- **2026-12-05** `yngorch` works out, on every install and reinstall,
+  which shape the Herdr app's own `layouts/main.json` draws its Spaces
+  list in, and applies the grouped sidebar to that shape
+  (emsumagangjr/YNGAIPlaybook#196). Herdr app 0.1.20 draws its sidebar
+  as one `sheet-side` mod in parts, with no `spaces` mod anywhere, so
+  the install found nothing to point at `yng-spaces` and wrote no
+  layout. For that shape it installs `yng-sheet-side`, a whole clone of
+  0.1.20's `sheet-side` with the project grouping ported into its
+  `SpaceList`, and points only the Spaces block at it. Refused:
+  pointing the 0.1.20 Spaces block at `yng-spaces`, which would lose
+  the sheet look (the heading, "+ New space", the search row, the
+  rail); pointing the whole sidebar at the clone, which would freeze
+  the `top`, `agents` and `foot` parts at 0.1.20 when only the Spaces
+  list needs to differ; and dropping the old shape, which a machine
+  still on 0.1.18 needs.

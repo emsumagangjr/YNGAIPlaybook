@@ -4,6 +4,27 @@ All notable changes to YNGAIPlaybook are documented here. The version in `VERSIO
 
 ---
 
+## [1.21.0] — 2026-12-05
+
+The grouped Spaces sidebar installs on Herdr app 0.1.20, whose sheet layout draws its sidebar differently: `yngorch` now works out which shape the app's own layout has and applies the grouping to it (emsumagangjr/YNGAIPlaybook#196).
+
+### Added
+- `templates/herdr/yng-sheet-side/`: a whole clone of Herdr app 0.1.20's `sheet-side` mod (`agents.js`, `main.js`, `menus.js`, `sidebar.js`, `spaces.js`), its `mod.json` carrying `cloned_from` `sheet-side` `0.1.20`. Only `spaces.js` is changed: the project grouping `yng-spaces` adds (`ordered`, `bareRoot`, `projectHead`, `headed`, the folding, the header's letter mark) is ported into its `SpaceList`. The 0.1.20 look stays: the Spaces heading, "+ New space", the search row, and the rail when narrow. The space menu still opens from Herdr's own `sheet-side`.
+
+### Changed
+- `yngorch` (`.ps1` and `.sh`), step 7: on every install and reinstall, it reads which shape `<app home>/layouts/main.json` has before writing anything. A block of Herdr's own `spaces` mod (the app up to 0.1.18) works as before: `yng-spaces` installed, that block pointed at it. The sheet layout (0.1.20), a block whose content is `"mod": "sheet-side"` with `"props": {"part": "spaces"}`, gets `yng-sheet-side`, and `yng-main.json` is the app's `main.json` with **only that block** pointed at it; the `top`, `agents` and `foot` parts stay on Herdr's `sheet-side`. Any other shape is a `warning` naming the file, and nothing is written, the mod included (before, the mod was copied anyway). The switch to `yng-main` and its `note` follow as before. Spec R63.4 and R63.6.
+- The "Herdr has moved on" note compares the app's version with the `cloned_from` of the mod that was actually installed, and names it.
+- A machine counts as having a sidebar, for re-asking a kept `spaces-view:` (R63.2), when either `mods/yng-spaces/main.js` or `mods/yng-sheet-side/spaces.js` is in the app's home.
+- Guide section 26, INSTALL, the config template's `spaces-view` comment and the root folder's README template describe both shapes.
+
+### Decisions
+- Recorded in `docs/specs/yngorchestrator/decisions.md`: pointing the 0.1.20 Spaces block at `yng-spaces` was refused because it would lose the sheet look; pointing the whole sidebar at the clone was refused because it would freeze the `top`, `agents` and `foot` parts at 0.1.20.
+
+### Notes
+- Checked: both installers' step 7 run against four app homes (the old shape, the real 0.1.20 `main.json`, a third shape, and no `main.json`), reporting the same words; for both shapes the two installers write byte-identical `yng-main.json` files, each differing from the app's own by exactly the one `"mod"` line, with CRLF line endings kept (and, for the sheet shape, a missing final newline). The ported `SpaceList` was driven in Node with Herdr's modules stubbed: projects gathered under headers with the root first, the moves it asks Herdr for, folding with the active space kept, and the rail drawing rows only. On YNGDev (Herdr app 0.1.20), the branch's `yngorch.ps1 -SpacesView project` from `F:\YNGAIPlaybook` installed `yng-sheet-side` and wrote `yng-main.json`; `herdr-app do layout.switch '{"name":"yng-main"}'` answered ok, `herdr-app status` showed `"layout": "yng-main"`, and `herdr-app shot` showed project headers with their letter marks. Not checked: `yngorch.sh` end to end on macOS/Linux.
+
+---
+
 ## [1.20.0] — 2026-12-04
 
 An install asks about the Spaces sidebar again when the machine it is running on has none, so a second machine is grouped without anyone having to know the flag (emsumagangjr/YNGAIPlaybook#191).

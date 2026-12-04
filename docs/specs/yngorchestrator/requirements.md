@@ -48,6 +48,7 @@ agents/slice-worker.md              the worker (R2)
 templates/yngorchestratorconfig.yml the project config template (R7)
 templates/yngaiplaybookreadme.md    the root folder's README template (R26)
 templates/herdr/yng-spaces/         the Herdr app's Spaces sidebar, grouped by project (R63)
+templates/herdr/yng-sheet-side/     the same, for the sheet layout of Herdr app 0.1.20 (R63)
 ```
 
 Each step lives in its own file, reached from `SKILL.md` only when that
@@ -1500,7 +1501,8 @@ playbook ships a sidebar that gathers them, and the install offers it.
     **A kept value is asked again when this machine shows it did not
     take**: no flag, the Herdr app on PATH, the install able to ask,
     the value not `project`, and no sidebar in the app's home
-    (`mods/yng-spaces/main.js`). That is the second machine, and the
+    (neither `mods/yng-spaces/main.js` nor
+    `mods/yng-sheet-side/spaces.js`). That is the second machine, and the
     install that could not ask: the key says one thing and the app's
     home another, and without the question such a machine is grouped
     only by someone who knows the flag. A kept `project` is never
@@ -1535,13 +1537,22 @@ playbook ships a sidebar that gathers them, and the install offers it.
     -   without `herdr-app` on PATH, or without `<app home>/layouts/
         main.json` (the app has never run), it writes nothing and
         reports `skipped`, naming what to do;
-    -   else it copies `templates/herdr/yng-spaces/` (`main.js`,
-        `mod.json`) into `<app home>/mods/yng-spaces/`, and writes
-        `<app home>/layouts/yng-main.json`: the app's own
-        `layouts/main.json`, its one `"mod": "spaces"` reference
-        changed to `"mod": "yng-spaces"`, so the layout carries
-        whatever blocks the installed Herdr ships. A `main.json` with
-        no such reference is a warning, and no layout is written.
+    -   else it reads which **shape** the app's own
+        `layouts/main.json` draws its Spaces list in, on every install
+        and reinstall, and writes `<app home>/layouts/yng-main.json`:
+        that file with the Spaces block's one mod reference changed,
+        so the layout carries whatever blocks the installed Herdr
+        ships. The mod for that shape is copied, every file of its
+        `templates/herdr/<mod>/`, into `<app home>/mods/<mod>/`:
+
+        | Shape of `main.json` | Mod | Reference changed |
+        |---|---|---|
+        | a block of Herdr's own `spaces` mod (`"mod": "spaces"`; Herdr app up to 0.1.18) | `yng-spaces` | `"mod": "spaces"` to `"mod": "yng-spaces"` |
+        | the sheet layout (Herdr app 0.1.20): a block whose content is `"mod": "sheet-side"` with `"props": {"part": "spaces"}` | `yng-sheet-side` | that block's `"sheet-side"` to `"yng-sheet-side"`; the `top`, `agents` and `foot` parts stay on Herdr's `sheet-side` |
+
+        The old shape is looked for first. A `main.json` of neither
+        shape is a `warning` naming the file, and nothing is written:
+        no mod, no layout.
     `<app home>` is `HERDR_APP_HOME`, else `~/.config/herdr-app`.
     Herdr replaces its own mods and layouts on every start but never
     touches a clone, so both files stay as written until a reinstall
@@ -1554,18 +1565,26 @@ playbook ships a sidebar that gathers them, and the install offers it.
     gets nothing, or a panic on the closed pipe, whether or not the
     window is open. It then prints a `note` with that command, which
     works whenever the window is open.
-6.  **The mod** is a clone of the app's shipped `spaces` mod, changed
-    in four places, each one named in its header comment with the
-    version it was taken from (`mod.json`'s `cloned_from.version`):
+6.  **The mods.** `yng-spaces` is a clone of the app's shipped
+    `spaces` mod (0.1.18); `yng-sheet-side` is a clone of its shipped
+    `sheet-side` mod (0.1.20), in which only `spaces.js`, the
+    `SpaceList`, is changed, so the sheet look stays: the Spaces
+    heading, its "+ New space" button, the search row, and the rail
+    when narrow. Each is changed in the same four places, named in its
+    header comment with the version it was taken from (`mod.json`'s
+    `cloned_from.version`):
     every space in a repository goes under that repository's header,
     main checkout or not; a space at a project root, which Git calls
     no repository, is keyed to the same project as the worktrees it
     owns, through `<root>/.bare`; a header is drawn per project and
     folds its project away when clicked, the space in use staying
     shown; and a project showing only its own root keeps its single
-    row, with no header to say its name twice. Herdr never updates a
-    clone, so when the installed app's version differs from
-    `cloned_from.version` the install prints a `note` saying so.
+    row, with no header to say its name twice. The header wears the
+    project's letter mark. Herdr never updates a clone, so when the
+    installed app's version differs from the `cloned_from.version` of
+    the mod this install copied the install prints a `note` saying so,
+    naming that mod. No note follows a `main.json` of neither shape,
+    since nothing was copied.
 7.  Step 8's Herdr app `found` line names `spaces-view: project`
     beside `launcher: herdr-app`.
 
