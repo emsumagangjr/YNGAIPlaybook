@@ -1,7 +1,32 @@
-// Workspace spaces adapted from Herdr's shipped spaces mod. Worktrees sit under their checkout,
-// grouped by machine when more than one is known. After a space's name, the repo
-// its first terminal is in now, only where unusual: branch, ahead/behind. Agent state lives in the agents list, not here. Click to
-// switch, right-click for its menu, drag to reorder.
+// Workspace spaces, gathered under the project each one works on: one header
+// per project, its spaces under it, foldable. From YNGAIPlaybook (yngorch
+// -SpacesView project; guides/epic-workflow.md, section 26).
+//
+// A clone of the Herdr app's shipped `sheet-side` mod (the version in
+// mod.json's cloned_from), the sidebar of its sheet layout. Only this file is
+// changed: the layout yngorch writes points the Spaces block alone at this
+// mod, and the top, agents and foot parts stay on Herdr's own sheet-side.
+// Herdr's own rule nests a worktree space under its main checkout's, which
+// never fires on the layout the playbook uses -- <project>/.bare beside its
+// worktrees -- because every space there is a linked worktree and none is the
+// main checkout. So, ported from the playbook's yng-spaces mod:
+//
+//   ordered()      every space in a repo goes under that repo's header,
+//                  main checkout or not; a space in no repo stays a plain row.
+//   bareRoot()     a space sitting at a project root, which git calls no repo,
+//                  is keyed to the same project as the worktrees it owns.
+//   projectHead()  draws the header -- the project's letter mark and its
+//                  name -- and folds its project away when clicked.
+//   headed()       puts the headers in and keeps the active-space scroll right.
+//
+// Everything else is Herdr's and unchanged: the Spaces heading, its "+ New
+// space" button and the search row (main.js), the rail when narrow, machine
+// headers, space marks, the git tail after a space's name, click to switch,
+// right-click for its menu (Herdr's own sheet-side draws it), drag to reorder.
+//
+// Herdr replaces its own mods on every start but never touches a clone, so
+// this folder is yours once installed: yngorch overwrites it only on a
+// reinstall, and never removes it.
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -129,6 +154,9 @@ export class SpaceList {
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch { this.reconnecting = {}; }
     try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
+    // Folded projects, by the key their spaces share (machine and common dir),
+    // so a fold survives a restart and the spaces being made and closed again.
+    try { this.shut = new Set(JSON.parse(localStorage.getItem("projects.folded") ?? "[]")); } catch { this.shut = new Set(); }
     if (checking()) return;
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => { if (window()?.visible) this.refreshMachines(cx); });
@@ -289,6 +317,23 @@ export class SpaceList {
     });
   }
 
+  // A project root in the bare layout (<project>/.bare beside its worktrees) is
+  // no working tree of its own, so git calls it no repo and its space would sit
+  // apart from the worktrees it owns. Ask the bare repo for the same common dir
+  // the worktrees report, and the space keys to the same project. Null when the
+  // folder is simply not a project.
+  async bareRoot(cwd, on) {
+    const bare = `${cwd}/.bare`;
+    const [bareness, common] = await both(
+      exec("git", ["-C", bare, "rev-parse", "--is-bare-repository"], { cwd, on }),
+      exec("git", ["-C", bare, "rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd, on }),
+    );
+    if (bareness.code !== 0 || common.code !== 0 || bareness.stdout.trim() !== "true") return null;
+    const repo = common.stdout.replace(/\n$/, "");
+    // No branch: the root is on none, and "" keeps the row's tail empty.
+    return { name: repoName(repo), branch: "", ahead: 0, behind: 0, repo: JSON.stringify([on, repo]), linked: true, root: true };
+  }
+
   // One place's git: branch, ahead/behind, its repo.
   async check(key, cx) {
     const [on, cwd] = JSON.parse(key);
@@ -306,7 +351,7 @@ export class SpaceList {
         if (!/not a git repository/i.test(r.code !== 0 ? r.stderr : common.stderr)) {
           this.unsure.add(key);
           this.git[key] ??= null;
-        } else this.git[key] = null;
+        } else this.git[key] = await this.bareRoot(cwd, on);
         return;
       }
       // The repo's own .git folder names it; a worktree's top differs from it.
@@ -358,7 +403,13 @@ export class SpaceList {
       && this.ordering.machines.every(name => ms.some(m => m.name === name && m.layout === "ready"));
   }
 
-  // Spaces in order, each worktree space moved under its main checkout's.
+  // Spaces in order, gathered under the project each one works on. A project is
+  // a repo, however it is checked out: the shipped rule nested a worktree under
+  // its main checkout's space, which never fires on a bare layout
+  // (<project>/.bare plus sibling worktrees), where every space is linked and
+  // none is the main checkout. Here every space in a repo goes under that repo's
+  // header, main checkout or not, and the project keeps the place its first
+  // space held. A space outside a repo stays a plain top-level row.
   ordered(sp, ms) {
     const { locations } = spaceLocations(sp, panes());
     const now = Date.now();
@@ -368,22 +419,24 @@ export class SpaceList {
         this.shown.add(w.id);
       return { w, i, g: this.git[key] ?? null };
     });
-    const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo));
-    const nested = (r) => r.g?.linked && mains.has(r.g.repo);
-    const worktrees = new Map();
-    for (const r of list) {
-      if (!nested(r)) continue;
-      if (!worktrees.has(r.g.repo)) worktrees.set(r.g.repo, []);
-      worktrees.get(r.g.repo).push({ ...r, tree: true });
-    }
     const out = [];
-    const placed = new Set(); // repos whose worktrees are listed (under the first of its spaces)
+    const placed = new Set(); // projects already listed (under the first of their spaces)
     for (const r of list) {
-      if (nested(r)) continue;
-      out.push({ ...r, tree: false });
-      if (!r.g || r.g.linked || placed.has(r.g.repo)) continue;
+      if (!r.g) { out.push({ ...r, tree: false }); continue; }
+      if (placed.has(r.g.repo)) continue;
       placed.add(r.g.repo);
-      for (const k of worktrees.get(r.g.repo) ?? []) out.push(k);
+      const kids = list.filter((k) => k.g?.repo === r.g.repo);
+      // A project showing only its own root has nothing to gather: it is one
+      // row, and a header above it would just say the name twice.
+      if (kids.length === 1 && kids[0].g.root) { out.push({ ...kids[0], tree: false }); continue; }
+      // The project's own root sits first, then the worktrees in their order --
+      // but only while the project is still being gathered. Once its spaces sit
+      // in one block the order is yours: sorting every pass would write the
+      // root back to the top (ordered() pushes this order to Herdr), and a
+      // drag inside a group of root-plus-one could never land.
+      const settled = kids.every((k, n) => k.i === kids[0].i + n);
+      if (!settled) kids.sort((a, b) => (b.g.root ? 1 : 0) - (a.g.root ? 1 : 0));
+      kids.forEach((k) => out.push({ ...k, tree: true, project: r.g.name }));
     }
     // Simulate the batch so later indexes include earlier moves. An attempted
     // write can lose a sync conflict: allow the echo to settle before retrying.
@@ -404,7 +457,67 @@ export class SpaceList {
       }
       this.ordering.machines = [...moved];
     }
-    return out.filter(r => this.shown.has(r.w.id));
+    // The header rides on the first row of its project that survives the filter,
+    // so a project whose leading space is still settling keeps its name.
+    const rows = out.filter(r => this.shown.has(r.w.id));
+    const headed = new Set();
+    for (const r of rows) {
+      if (!r.project || headed.has(r.g.repo)) continue;
+      headed.add(r.g.repo);
+      r.head = r.project;
+    }
+    return rows;
+  }
+
+  // A project's name above its spaces. It opens nothing: the project is the
+  // spaces under it and has no terminal of its own. Clicking folds it away, and
+  // the count then says how many spaces are waiting under it.
+  // `lead`: the space whose color the project wears. Its mark moves up to the
+  // header, always as a letter, so a project reads like the top-level row it
+  // replaced -- the same 18px mark, the name at the sidebar's own size -- while
+  // the spaces below it wear branch icons instead.
+  projectHead(name, key, folded, count, lead, t, colors) {
+    const color = colors[lead?.id] ?? DEFAULT_COLOR;
+    const fill = STRONG[color] || colorFill(t, color);
+    return h_flex().id(`project-${key.replace(/[^A-Za-z0-9]+/g, "-")}`)
+      .h(30).flex_none().px(8).gap(9).items_center().rounded(7)
+      .text_color(t.foreground)
+      .cursor_pointer().hover(s => s.bg(t.hover))
+      .tooltip(folded ? `Show ${name}` : `Fold ${name} away`)
+      .on_click((_e, cx) => {
+        folded ? this.shut.delete(key) : this.shut.add(key);
+        localStorage.setItem("projects.folded", JSON.stringify([...this.shut]));
+        cx.notify();
+      })
+      .child(letterMark(name, fill, 18, 10.5))
+      .child(div().flex_1().min_w(0).truncate().child(name))
+      .when(folded, el => el.child(div().flex_none().text_color(t.dim).child(String(count))))
+      .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none().text_color(t.dim));
+  }
+
+  // Rows with their project headers put in, and where the active space lands
+  // among them (the headers count: the list scrolls by its direct children).
+  // The collapsed rail has no room for a name, so there it is rows only and
+  // nothing is folded away: the rail is the one place every space still shows.
+  headed(rows, draw, t, collapsed, colors) {
+    const items = [];
+    let at = -1;
+    for (const r of rows) {
+      const key = r.project ? r.g.repo : null;
+      const folded = !collapsed && key !== null && this.shut.has(key);
+      if (r.head && !collapsed) {
+        // The mark belongs to the project's own root, not to whichever space
+        // happens to lead: reordering the group shouldn't recolour its header.
+        const lead = rows.find(k => k.g?.repo === key && k.g.root) ?? r;
+        items.push(this.projectHead(r.head, key, folded, rows.filter(k => k.g?.repo === key).length, lead.w, t, colors));
+      }
+      // A folded project still shows the space you are in: hiding that one would
+      // leave the window working somewhere the list doesn't admit to.
+      if (folded && !r.w.active) continue;
+      if (r.w.active) at = items.length;
+      items.push(draw(r));
+    }
+    return { items, at };
   }
 
   // The rows, under a header per machine once one isn't this computer.
@@ -428,8 +541,9 @@ export class SpaceList {
     const loadingRow = m => h_flex().id(`machine-loading-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).items_center().when(collapsed, el => el.justify_center()).text_size(12).text_color(t.dim).child(collapsed ? "…" : "Loading…");
     if (!remote.length) {
       if (loading(null) && !rows.length) return [loadingRow(null)];
-      this.activeAt = rows.findIndex(r => r.w.active);
-      return rows.map(draw);
+      const { items, at } = this.headed(rows, draw, t, collapsed, colors);
+      this.activeAt = at;
+      return items;
     }
     const machineNames = [null, ...remote];
     return machineNames.flatMap((m) => {
@@ -486,9 +600,11 @@ export class SpaceList {
             .text_size(11).text_color(t.foreground).bg(t.raised).cursor_pointer().hover(s => s.bg(t.hover))
             .on_click((_e, cx) => { cx.stop_propagation(); cx.write_to_clipboard(login); this.copiedLogin = login; cx.notify(); })
             .child(this.copiedLogin === login ? "Copied" : "Copy")))] : [];
-      const items = [cell(head), ...guidance, ...(folded ? [] : mine.length ? mine.map(draw) : [loading(m) ? loadingRow(m) : cell(empty)])];
-      const first = folded ? -1 : mine.findIndex(r => r.w.active);
-      if (first >= 0) this.activeAt = before + 1 + guidance.length + first;
+      const body = folded ? { items: [], at: -1 }
+        : mine.length ? this.headed(mine, draw, t, collapsed, colors)
+        : { items: [loading(m) ? loadingRow(m) : cell(empty)], at: -1 };
+      const items = [cell(head), ...guidance, ...body.items];
+      if (body.at >= 0) this.activeAt = before + 1 + guidance.length + body.at;
       before += items.length;
       return items;
     });
