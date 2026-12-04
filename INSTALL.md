@@ -331,6 +331,16 @@ existing folder.
       app; `herdr`, the herdr CLI; or `terminal`), recommending the
       first one found, and run it again with `-Launcher` /
       `--launcher <value>`. Without a `launcher:`, each run detects one.
+    - When the Herdr app is one of them, the `spaces-view:` it kept or
+      wrote. Run by you, the installer cannot ask this either: ask the
+      person whether they want the app's Spaces sidebar to gather
+      every run under the project it belongs to, say that it writes a
+      mod and a layout into the app's own home for every project they
+      open there and not into this one, and that
+      `herdr-app do layout.switch '{"name":"main"}'` goes back. Run it
+      again with `-SpacesView` / `--spaces-view project` only if they
+      say yes; without a `spaces-view:`, nothing is installed and the
+      sidebar stays as Herdr ships it.
     - On a first install: `auto-promote:` is `no` and their merge
       rules are all `required`. Ask whether they want plan approval to
       promote the agent slices (`auto-promote: yes`) and any merge path
@@ -377,7 +387,7 @@ existing folder.
     leave `yngv` out, and `yngboard` with it, and `-IssuesRepo <path>` / `--issues-repo <path>`
     (the provider's path, as in `issues:` below) when your issues live
     in a separate repository on the same provider
-    ([After installing](#after-installing)). In a terminal, when it finds the Herdr app or herdr, it asks which launcher to use; add `-Launcher` / `--launcher <value>` to choose without being asked.
+    ([After installing](#after-installing)). In a terminal, when it finds the Herdr app or herdr, it asks which launcher to use, and when it finds the Herdr app, whether to gather its Spaces sidebar by project (Enter declines); add `-Launcher` / `--launcher <value>` and `-SpacesView` / `--spaces-view <value>` to answer both without being asked.
 
     The installer works out your provider
     ([Supported providers](#supported-providers)). When it stops
@@ -550,6 +560,32 @@ clone until you have checked the new one:
     `-Launcher` / `--launcher <value>` sets it without asking. It never
     changes a value you set, and never writes `agent:` or
     `remote-control:`.
+
+    **The Herdr app's Spaces sidebar.** With `launcher: herdr-app`,
+    every run opens its own space, and the app lists them flat. One
+    more key, also yours, gathers them under the project each belongs
+    to — a header per project, that project's spaces under it:
+
+    ``` yaml
+    spaces-view: project  # project | herdr; absent: herdr, the sidebar as Herdr ships it
+    ```
+
+    `project` installs a mod and a layout into the Herdr app's own
+    home (`HERDR_APP_HOME`, else `~/.config/herdr-app`), per user and
+    not per project, so every project you open in the app is grouped.
+    On an install with no `spaces-view:` yet, `yngorch` asks when it
+    finds the Herdr app, and **Enter declines**, because it writes
+    outside this project and changes what you are looking at;
+    `-SpacesView` / `--spaces-view <value>` sets it without asking.
+    Nothing of Herdr's is changed or removed, and one command goes
+    back:
+
+    ``` powershell
+    herdr-app do layout.switch '{"name":"main"}'
+    ```
+
+    See section 26 of the guide for what it looks like and how it
+    behaves across Herdr updates.
 
     **What a run leaves you.** Every run ends by telling you what is
     waiting on you. As it goes, it also writes a **run board**: one

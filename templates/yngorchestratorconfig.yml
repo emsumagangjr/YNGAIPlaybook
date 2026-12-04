@@ -198,6 +198,51 @@ merge:
 # launcher: herdr-app | herdr | terminal
 
 
+# --- Setting: spaces-view ----------------------------------------------------
+# Decides: whether yngorch installs the grouped Spaces sidebar into the
+#   Herdr desktop app. Not a gate, and nothing a run ever reads: it shapes
+#   how the app lists the spaces your runs open, not what the orchestrator
+#   does. Only the Herdr app has a Spaces sidebar; the herdr CLI and
+#   terminal windows are not affected.
+# Values:
+#   project    yngorch installs the yng-spaces mod and a yng-main layout
+#              into the Herdr app's home, and asks an open window to show
+#              it (otherwise you pick yng-main yourself, once). The
+#              sidebar then gathers spaces under one header per project,
+#              each run's worktree under the project it belongs to:
+#
+#                  YNGAIPlaybook
+#                    |- epic177-yngboardcommand
+#                    `- fix100-login-redirect
+#
+#              A project showing only its own root stays a single row, and
+#              a space in no repository stays where it was. Click a header
+#              to fold its project away; the space you are in stays shown.
+#   herdr      the sidebar is left as Herdr ships it: every space flat, and
+#              worktrees nested only under a main checkout that is open as
+#              a space. (default)
+#   (no value) the same as herdr, and the question is asked on the next
+#              install that can ask.
+# Default: no value, so nothing is installed. The playbook's own project
+#   layout is <project>/.bare beside its worktrees, which Herdr's own rule
+#   cannot nest, because every space in it is a linked worktree and none is
+#   the main checkout; project is what makes those runs group.
+# Read: by yngorch, at install. No run reads it.
+# Changed by: you. yngorch writes the key only while it has no value: from
+#   -SpacesView / --spaces-view, or else by asking you, when it finds the
+#   Herdr app and runs in a terminal it can ask in; Enter declines, because
+#   installing writes outside this project, into the app's own home, and
+#   switches the layout you are looking at. It never changes a value you
+#   set, and adds this setting when it is missing.
+# Installed per user, not per project, so it shows every project you open
+#   in the app, whichever project you ran the install from. It replaces
+#   nothing of Herdr's and removes nothing: setting this back to herdr
+#   stops yngorch reinstalling the mod but leaves what is there. To go back
+#   to Herdr's own sidebar, run:
+#       herdr-app do layout.switch '{"name":"main"}'
+# spaces-view: project | herdr
+
+
 # --- Setting: remote-control -------------------------------------------------
 # Decides: whether the agent instance a run opens (see launcher) starts
 #   with Claude Code's Remote Control on, so you can follow and answer it

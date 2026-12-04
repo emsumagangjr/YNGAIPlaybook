@@ -4,6 +4,31 @@ All notable changes to YNGAIPlaybook are documented here. The version in `VERSIO
 
 ---
 
+## [1.18.0] — 2026-12-04
+
+The Herdr app's Spaces sidebar can gather every run under the project it belongs to, and `yngorch` offers it during the install (emsumagangjr/YNGAIPlaybook#191).
+
+### Added
+- `spaces-view: project`: the Herdr app's Spaces sidebar draws one header per project with that project's spaces under it, the project's own root first — so a person running Epics across several projects reads which project each run belongs to, instead of one flat list of worktree names. Click a header to fold its project away; the count says how many are hidden. `spaces-view: herdr`, and an absent or empty key, leave the app exactly as it ships. No run reads the key: it is the installer's, and shapes nothing the orchestrator does.
+- `templates/herdr/yng-spaces/` (`main.js`, `mod.json`): a clone of the app's shipped `spaces` mod, changed in four places, each named in its header comment. Herdr's own rule nests a worktree space only under its **main checkout's**, which never fires on this pattern — `<project>/.bare` beside its worktrees has no main checkout, so every space in it is a linked worktree. So: every space in a repository goes under that repository's header, main checkout or not; a space at a project root, which Git calls no repository, is keyed to its worktrees' project through `<root>/.bare`; a header is drawn per project and folds on click, the space in use staying shown even when its project is folded; and a project showing only its own root keeps its single row, with no header to say its name twice.
+- `yngorch` (`.ps1` and `.sh`): `-SpacesView` / `--spaces-view project|herdr`. While the config has no `spaces-view:` value, it writes the flag's value, or else asks — only when the Herdr app is found and it runs in a terminal it can ask in. **Enter declines**: the install writes outside the project being installed, into the app's own home, and changes what the person is looking at. Run by an agent or a script, it asks nothing, writes nothing, and prints a note naming the flag. A value already set is never changed; one that is neither value is kept with a warning.
+
+### Changed
+- Step 7 of both installers, which already installs `yngv` and `yngboard` per user, also installs the sidebar when `spaces-view: project`: `templates/herdr/yng-spaces/` into `<app home>/mods/yng-spaces/`, and `<app home>/layouts/yng-main.json` built from the app's **own** `layouts/main.json` with its one `"mod": "spaces"` reference changed. `<app home>` is `HERDR_APP_HOME`, else `~/.config/herdr-app`. Without `herdr-app` on PATH, or before the app has ever run and written its home, it writes nothing and reports `skipped`, naming what to do. Per user and not per project, so every project opened in the app is grouped, whichever project the install ran from.
+- The install sends `herdr-app do layout.switch '{"name":"yng-main"}'` and does not check it, then prints that command as a note. `herdr-app` answers the console it was started from: a script capturing its reply gets nothing, or a panic on the closed pipe, whether or not the window is open — so the install says the command that always works rather than claiming an outcome it cannot see.
+- Herdr replaces its own mods and layouts on every start and never touches a clone, which cuts both ways: the sidebar survives every Herdr update, and does not gain what Herdr adds to its own sidebar afterwards. Where the installed app's version differs from the mod's `cloned_from.version`, the install prints a note saying so.
+- `yngorch`'s Herdr app `found` line names `spaces-view: project` beside `launcher: herdr-app`. The config template's `spaces-view` setting and its placeholder (`# spaces-view: project | herdr`), INSTALL (including what an agent doing the install asks the person), README and the new guide section 26 describe the two values, what is installed and where, the question, and the one command that goes back. The spec gains R63 and R64.
+
+### Decisions
+- Refused, in `docs/specs/yngorchestrator/decisions.md`: one space per project with a tab per run, which is the app's own model for it, because it would change what every run opens and mean consolidating the spaces a person already has; shipping the `yng-main` layout as a file, which would go stale against the Herdr it is installed beside; patching a freshly cloned `main.js` instead of shipping a whole one, which fails silently between versions; reading `herdr-app do`'s reply to report whether the layout was shown; installing without asking; and a `spaces-view: herdr` that removes an installed sidebar.
+
+### Notes
+- Nothing of Herdr's is changed or removed, so going back is one command: `herdr-app do layout.switch '{"name":"main"}'`. Setting `spaces-view: herdr` afterwards stops the reinstall and removes nothing — another project's install may have put those files there, and they are the person's once written.
+- The layout is written with `awk`, not `sed`, each line's own ending put back — the idiom `set_config_value` already uses. GNU sed on Git Bash reads in text mode and drops every CR, which would have rewritten the whole of the app's file as well as the one reference it was asked to change.
+- Checked on Windows against Herdr 0.1.18: both installers fresh and on a reinstall, with the flag, with a kept value, with a flag contradicting a kept value, with a bad flag, with `HERDR_APP_HOME` pointing elsewhere, and with the app home absent; both writing byte-identical files, each differing from the app's own layout by exactly the one `"mod"` line; and the sidebar itself in the running app, grouped, and folded with its count. The interactive question, the version-mismatch note, and both installers on macOS/Linux are for a person to run.
+
+---
+
 ## [1.16.0] — 2026-11-25
 
 The hand-back page becomes the **run board**: the same file, written at every run-log event instead of once at the end, showing every slice of the Epic — where each one is, what each needs from you, and the latest line each working agent has reported — and opened at any time by typing `yngboard` (emsumagangjr/YNGAIPlaybook#155).

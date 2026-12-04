@@ -47,6 +47,10 @@
 #      run, when herdr or the Herdr app is found and the install runs in
 #      a terminal it can ask in. Otherwise nothing is asked or written,
 #      and each run detects one.
+#      Write the config's spaces-view: key the same way, only if it has no
+#      value yet: from --spaces-view, or else by asking whether the Herdr
+#      app's Spaces sidebar should gather its spaces under one header per
+#      project. Asked only when the Herdr app is found; Enter declines.
 #   4. Add the two exclude lines to .bare/info/exclude, only if missing.
 #   5. Copy yngshared.sh into the project root and link every worktree,
 #      and .shared/.claude/ into the root's own .claude/.
@@ -62,6 +66,11 @@
 #      ~/.local/bin). Per user, not per project. When that folder is not on
 #      PATH it prints the line to add to your shell's startup file; it edits
 #      none itself.
+#      With spaces-view: project, also install the grouped Spaces sidebar
+#      into the Herdr app's home: the yng-spaces mod, and a yng-main layout
+#      cloned from the app's own main layout with its sidebar pointed at
+#      that mod. Per user, not per project, and never removed: to go back,
+#      run herdr-app do layout.switch '{"name":"main"}'.
 #   8. Say which herdr products are installed: the herdr CLI and the
 #      Herdr desktop app, one line each, and nothing written. Both are
 #      optional. Each run opens its own instance where launcher: says:
@@ -84,6 +93,7 @@
 #
 # Usage: yngorch.sh [--project <path>] [--provider github|gitlab|bitbucket]
 #                   [--issues-repo <path>] [--launcher herdr-app|herdr|terminal]
+#                   [--spaces-view project|herdr]
 #                   [--skip-labels] [--skip-viewer] [--bin-dir <path>]
 #
 #   --provider     github, gitlab or bitbucket: the git provider, when it
@@ -103,6 +113,13 @@
 #                  or a new terminal window). Written into the config's
 #                  launcher: key only when it has no value yet, without
 #                  asking; a value already there is kept. Any other value
+#                  stops the install before anything is written.
+#   --spaces-view  project or herdr: whether the Herdr desktop app's Spaces
+#                  sidebar gathers its spaces under one header per project.
+#                  Written into the config's spaces-view: key only when it
+#                  has no value yet, without asking; a value already there
+#                  is kept. project also installs the sidebar in step 7;
+#                  herdr installs nothing and asks nothing. Any other value
 #                  stops the install before anything is written.
 #   --skip-labels  do not touch the repository's workflow states (labels, or
 #                  Bitbucket components and milestone).
@@ -124,6 +141,7 @@ project=$PWD
 provider=""
 issues_repo=""
 launcher=""
+spaces_view=""
 skip_labels=0
 skip_viewer=0
 bin_dir="$HOME/.local/bin"
@@ -133,6 +151,7 @@ while [ $# -gt 0 ]; do
         --provider) provider=${2:?--provider needs github, gitlab or bitbucket}; shift 2 ;;
         --issues-repo) issues_repo=${2:?--issues-repo needs a repository path}; shift 2 ;;
         --launcher) launcher=${2:?--launcher needs herdr-app, herdr or terminal}; shift 2 ;;
+        --spaces-view) spaces_view=${2:?--spaces-view needs project or herdr}; shift 2 ;;
         --skip-labels) skip_labels=1; shift ;;
         --skip-viewer) skip_viewer=1; shift ;;
         --bin-dir) bin_dir=${2:?--bin-dir needs a path}; shift 2 ;;
@@ -260,6 +279,39 @@ read_launcher() {
         fi
         for i in "${names[@]}"; do [ "$i" = "$a" ] && { launcher_choice=$a; return; }; done
         echo "  Type a number from 1 to ${#names[@]}, or press Enter for 1."
+    done
+}
+
+# The spaces-view: values (spec R63.1).
+spaces_view_names="project herdr"
+is_spaces_view() { case " $spaces_view_names " in *" $1 "*) return 0 ;; esac; return 1; }
+
+# Asks whether to group the Herdr app's Spaces sidebar by project (spec
+# R63.3) and sets spaces_view_choice. Enter declines: installing it writes
+# to the app's own home, outside this project, and switches the layout the
+# person is looking at, so it is theirs to choose. Anything else asks again.
+read_spaces_view() {
+    local a
+    echo "  The Herdr app lists every space flat. The playbook can gather them"
+    echo "  under one header per project, each run's worktree under its project:"
+    echo
+    echo "      YNGAIPlaybook"
+    echo "        |- epic177-yngboardcommand"
+    echo "        \`- fix100-login-redirect"
+    echo
+    echo "  It installs a mod and a layout into the Herdr app's own home, for"
+    echo "  every project you open there, and asks an open window to show it. Nothing"
+    echo "  of Herdr's is changed or removed; to go back, run:"
+    echo "      herdr-app do layout.switch '{\"name\":\"main\"}'"
+    while :; do
+        printf '  Group the Spaces sidebar by project? [y/N]: '
+        IFS= read -r a || a=""
+        a=$(lower "$(printf '%s' "$a" | tr -d '[:space:]')")
+        case "$a" in
+            ""|n|no|herdr) spaces_view_choice=herdr; return ;;
+            y|yes|project) spaces_view_choice=project; return ;;
+        esac
+        echo "  Type y or n, or press Enter for n."
     done
 }
 
@@ -698,6 +750,15 @@ if [ -n "$launcher" ]; then
         exit 2
     fi
 fi
+# The Spaces sidebar (spec R63), checked the same way and before anything
+# is written.
+if [ -n "$spaces_view" ]; then
+    spaces_view=$(lower "$spaces_view")
+    if ! is_spaces_view "$spaces_view"; then
+        echo "--spaces-view '$spaces_view' is not one of ${spaces_view_names// /, }; nothing was written." >&2
+        exit 2
+    fi
+fi
 herdr_cli=$(command -v herdr 2>/dev/null || true)
 herdr_app=$(command -v herdr-app 2>/dev/null || true)
 can_ask=0; [ -t 0 ] && [ -t 1 ] && can_ask=1
@@ -744,6 +805,9 @@ EOF
     fi
     if [ -n "$launcher" ]; then
         step skipped "launcher: $launcher not written (move .yngaiplaybook/ by hand first, then run again)"
+    fi
+    if [ -n "$spaces_view" ]; then
+        step skipped "spaces-view: $spaces_view not written (move .yngaiplaybook/ by hand first, then run again)"
     fi
 else
     if [ $# -eq 1 ]; then
@@ -816,6 +880,29 @@ EOF
         read_launcher "$herdr_app" "$herdr_cli"
         set_config_value "$config" launcher "$launcher_choice"
         step wrote "launcher: $launcher_choice (your choice)"
+    fi
+    # spaces-view:, only while it has no value (spec R63.2): from
+    # --spaces-view, else asked when the Herdr app is found and there is a
+    # terminal to ask in. Without the app there is nothing to group.
+    spaces_kept=$(config_value "$config" spaces-view)
+    if [ -n "$spaces_kept" ]; then
+        not=""
+        [ -n "$spaces_view" ] && [ "$spaces_view" != "$(lower "$spaces_kept")" ] && not="; --spaces-view $spaces_view not written"
+        step kept "spaces-view: $spaces_kept (yours$not)"
+        if ! is_spaces_view "$(lower "$spaces_kept")"; then
+            step warning "spaces-view: '$spaces_kept' is not one of ${spaces_view_names// /, }; the Spaces sidebar is left as Herdr ships it"
+        fi
+    elif [ -n "$spaces_view" ]; then
+        set_config_value "$config" spaces-view "$spaces_view"
+        step wrote "spaces-view: $spaces_view (from --spaces-view)"
+    elif [ -z "$herdr_app" ]; then
+        :
+    elif [ "$can_ask" -eq 0 ]; then
+        step note "spaces-view: not set, and not asked (no terminal to ask in): the Spaces sidebar is left as Herdr ships it; run again with --spaces-view project to group it"
+    else
+        read_spaces_view
+        set_config_value "$config" spaces-view "$spaces_view_choice"
+        step wrote "spaces-view: $spaces_view_choice (your choice)"
     fi
     version=$(tr -d '\r\n' < "$playbook/VERSION")
     sed "s/{{VERSION}}/$version/g" "$playbook/templates/yngaiplaybookreadme.md" > "$ynga/README.md"
@@ -890,9 +977,65 @@ else
     esac
 fi
 
+# 7b. The grouped Spaces sidebar in the Herdr app (spec R63.4), per user and
+# not per project, when the config says project and the app is installed.
+# Pure file writes, so it works whether or not the app's window is open: the
+# mod into its home, then a layout cloned from the app's own main.json -- the
+# version it is running, not one shipped here -- with its sidebar block
+# pointed at the mod. Switching to it needs the window, so an app that is not
+# running is told where to find it instead.
+spaces_effective=$(lower "$(config_value "$config" spaces-view)")
+if [ "$spaces_effective" != project ]; then :
+elif [ -z "$herdr_app" ]; then
+    step skipped "Spaces sidebar: herdr-app not found (spaces-view: project; install the Herdr app, then run again)"
+else
+    app_home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
+    mod_dir="$app_home/mods/yng-spaces"
+    shipped="$playbook/templates/herdr/yng-spaces"
+    main_layout="$app_home/layouts/main.json"
+    our_layout="$app_home/layouts/yng-main.json"
+    if [ ! -f "$main_layout" ]; then
+        step skipped "Spaces sidebar: $main_layout not found (open the Herdr app once so it writes its home, then run again)"
+    else
+        mkdir -p "$mod_dir"
+        cp "$shipped/main.js" "$shipped/mod.json" "$mod_dir/"
+        step copied "yng-spaces mod -> $mod_dir/"
+        # The layout is the app's own, with one reference changed, so it
+        # carries whatever blocks this version of Herdr ships.
+        if ! grep -Eq '"mod"[[:space:]]*:[[:space:]]*"spaces"' "$main_layout"; then
+            step warning "Spaces sidebar: no spaces block in $main_layout; wrote no layout (the mod is installed; point a layout's sidebar at yng-spaces by hand)"
+        else
+            # awk, not sed, and each line's own ending put back: GNU sed on
+            # Git Bash reads in text mode and drops every CR, which would
+            # rewrite the app's file as well as the one reference. Same
+            # idiom as set_config_value above.
+            awk -v BINMODE=3 '
+                { cr = sub(/\r$/, "") ? "\r" : "" }
+                { gsub(/"mod"[ \t]*:[ \t]*"spaces"/, "\"mod\": \"yng-spaces\""); print $0 cr }
+            ' "$main_layout" > "$our_layout"
+            step wrote "$our_layout (Herdr's main layout, its sidebar on yng-spaces)"
+            # Ask a running window to show it. Only a window can be
+            # switched, and herdr-app answers the console it was started
+            # from, not a script: its reply cannot be read here (captured,
+            # it exits 0 having printed nothing, or panics on the closed
+            # pipe), so this is sent and not checked, and the note below
+            # says the one command that always works.
+            "$herdr_app" do layout.switch '{"name":"yng-main"}' >/dev/null 2>&1 || true
+            step note "to show it, with the Herdr app open: herdr-app do layout.switch '{\"name\":\"yng-main\"}' (Ctrl-Shift-L cycles layouts)"
+        fi
+        # Herdr never updates a clone, so the mod stays on the version it was
+        # taken from. Say so when the app has moved on.
+        base=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$shipped/mod.json" | head -1)
+        app_version=$("$herdr_app" --version 2>/dev/null | head -1 | awk '{print $NF}')
+        if [ -n "$base" ] && [ -n "$app_version" ] && [ "$base" != "$app_version" ]; then
+            step note "Spaces sidebar: built from Herdr $base, you run $app_version; it keeps working, but anything Herdr changed in its own Spaces sidebar since $base is not in it"
+        fi
+    fi
+fi
+
 # 8. herdr and the Herdr app, both optional (spec R56.5): one line each
 # found, nothing written. The config's agent: key stays the person's.
-[ -n "$herdr_app" ] && step found "Herdr app at $herdr_app (launcher: herdr-app)"
+[ -n "$herdr_app" ] && step found "Herdr app at $herdr_app (launcher: herdr-app; spaces-view: project groups its Spaces sidebar)"
 [ -n "$herdr_cli" ] && step found "herdr CLI at $herdr_cli (launcher: herdr)"
 if [ -z "$herdr_cli$herdr_app" ]; then
     step note "herdr not found: runs open in a new terminal window (herdr and the Herdr app are optional: https://herdr.dev)"
