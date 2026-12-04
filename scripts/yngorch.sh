@@ -52,7 +52,10 @@
 #      (the only key a flag overrides): from the flag, or else by asking
 #      whether the Herdr app's Spaces sidebar should gather its spaces
 #      under one header per project. Asked only when the Herdr app is
-#      found; Enter declines.
+#      found; Enter declines. A kept value that is not project is asked
+#      about again when this machine has no sidebar installed -- the
+#      second machine, and the install that could not ask -- and Enter
+#      then keeps it.
 #   4. Add the two exclude lines to .bare/info/exclude, only if missing.
 #   5. Copy yngshared.sh into the project root and link every worktree,
 #      and .shared/.claude/ into the root's own .claude/.
@@ -293,8 +296,9 @@ is_spaces_view() { case " $spaces_view_names " in *" $1 "*) return 0 ;; esac; re
 # R63.3) and sets spaces_view_choice. Enter declines: installing it writes
 # to the app's own home, outside this project, and switches the layout the
 # person is looking at, so it is theirs to choose. Anything else asks again.
+# $1 the kept value, or empty on a first ask: Enter then keeps it.
 read_spaces_view() {
-    local a
+    local a decline
     echo "  The Herdr app lists every space flat. The playbook can gather them"
     echo "  under one header per project, each run's worktree under its project:"
     echo
@@ -306,12 +310,19 @@ read_spaces_view() {
     echo "  every project you open there, and asks an open window to show it. Nothing"
     echo "  of Herdr's is changed or removed; to go back, run:"
     echo "      herdr-app do layout.switch '{\"name\":\"main\"}'"
+    decline=${1:-herdr}
+    if [ -n "$1" ]; then
+        echo
+        echo "  Your config says spaces-view: $1, and this machine has no sidebar"
+        echo "  installed. Enter keeps it as it is."
+    fi
     while :; do
         printf '  Group the Spaces sidebar by project? [y/N]: '
         IFS= read -r a || a=""
         a=$(lower "$(printf '%s' "$a" | tr -d '[:space:]')")
         case "$a" in
-            ""|n|no|herdr) spaces_view_choice=herdr; return ;;
+            ""|n|no)       spaces_view_choice=$decline; return ;;
+            herdr)         spaces_view_choice=herdr; return ;;
             y|yes|project) spaces_view_choice=project; return ;;
         esac
         echo "  Type y or n, or press Enter for n."
@@ -765,6 +776,11 @@ fi
 herdr_cli=$(command -v herdr 2>/dev/null || true)
 herdr_app=$(command -v herdr-app 2>/dev/null || true)
 can_ask=0; [ -t 0 ] && [ -t 1 ] && can_ask=1
+# The Herdr app's home, and whether a sidebar is already in it: step 3 asks
+# about a kept value again only when this machine shows it did not take, and
+# step 7 writes here. One place, so the two cannot disagree.
+app_home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
+spaces_installed=0; [ -f "$app_home/mods/yng-spaces/main.js" ] && spaces_installed=1
 # GitLab and Bitbucket are worked with jq, besides glab or curl; GitHub
 # needs none (gh reads JSON itself).
 if [ "$git_provider" != github ] && ! command -v jq >/dev/null 2>&1; then
@@ -891,16 +907,37 @@ EOF
     # to change this key without opening the config, and a machine that
     # declined once could not be grouped by any later install without it.
     spaces_kept=$(config_value "$config" spaces-view)
-    if [ -n "$spaces_kept" ] && { [ -z "$spaces_view" ] || [ "$spaces_view" = "$(lower "$spaces_kept")" ]; }; then
-        step kept "spaces-view: $spaces_kept (yours)"
-        if ! is_spaces_view "$(lower "$spaces_kept")"; then
-            step warning "spaces-view: '$spaces_kept' is not one of ${spaces_view_names// /, }; the Spaces sidebar is left as Herdr ships it"
-        fi
-    elif [ -n "$spaces_kept" ]; then
+    spaces_low=$(lower "$spaces_kept")
+    # A kept value is put again only when this machine shows it did not take:
+    # the app is here, there is a terminal, no sidebar sits in the app's home,
+    # and the value is not project -- project needs no question, step 7
+    # installs it. That is the second machine, and the install that could not
+    # ask: the key says one thing and the app home another. Enter keeps it.
+    spaces_ask_again=0
+    [ -n "$spaces_kept" ] && [ -z "$spaces_view" ] && [ -n "$herdr_app" ] \
+        && [ "$can_ask" -eq 1 ] && [ "$spaces_low" != project ] \
+        && [ "$spaces_installed" -eq 0 ] && spaces_ask_again=1
+    if [ -n "$spaces_kept" ] && [ -n "$spaces_view" ] && [ "$spaces_view" != "$spaces_low" ]; then
         set_config_value "$config" spaces-view "$spaces_view"
         step wrote "spaces-view: $spaces_view (from --spaces-view, was $spaces_kept)"
         if [ "$spaces_view" = herdr ]; then
             step note "an installed sidebar is left where it is; to go back to Herdr's own, with the app open: herdr-app do layout.switch '{\"name\":\"main\"}'"
+        fi
+    elif [ "$spaces_ask_again" -eq 1 ]; then
+        read_spaces_view "$spaces_kept"
+        if [ "$spaces_view_choice" = "$spaces_low" ]; then
+            step kept "spaces-view: $spaces_kept (yours, asked again)"
+            if ! is_spaces_view "$spaces_low"; then
+                step warning "spaces-view: '$spaces_kept' is not one of ${spaces_view_names// /, }; the Spaces sidebar is left as Herdr ships it"
+            fi
+        else
+            set_config_value "$config" spaces-view "$spaces_view_choice"
+            step wrote "spaces-view: $spaces_view_choice (your choice, was $spaces_kept)"
+        fi
+    elif [ -n "$spaces_kept" ]; then
+        step kept "spaces-view: $spaces_kept (yours)"
+        if ! is_spaces_view "$spaces_low"; then
+            step warning "spaces-view: '$spaces_kept' is not one of ${spaces_view_names// /, }; the Spaces sidebar is left as Herdr ships it"
         fi
     elif [ -n "$spaces_view" ]; then
         set_config_value "$config" spaces-view "$spaces_view"
@@ -999,7 +1036,6 @@ if [ "$spaces_effective" != project ]; then :
 elif [ -z "$herdr_app" ]; then
     step skipped "Spaces sidebar: herdr-app not found (spaces-view: project; install the Herdr app, then run again)"
 else
-    app_home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
     mod_dir="$app_home/mods/yng-spaces"
     shipped="$playbook/templates/herdr/yng-spaces"
     main_layout="$app_home/layouts/main.json"

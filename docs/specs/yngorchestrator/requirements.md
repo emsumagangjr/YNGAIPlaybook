@@ -1493,22 +1493,43 @@ playbook ships a sidebar that gathers them, and the install offers it.
     what the value was; writing `herdr` adds a `note` that an
     installed sidebar is left where it is, with the command that goes
     back. This is the one way to change the key without opening the
-    config, and without it a machine that declined once could never
-    be grouped by a later install. A value that is neither of the two
-    stays with a warning that the sidebar is left as Herdr ships it
-    when no flag is given, and is written over like any other when
-    one is. `launcher:` keeps the older rule (R56.2) and is never
-    overridden by its flag: it changes where runs open, not how a
-    sidebar looks. The key is written as `issues:` is (R31.2), just
-    after the template's `# spaces-view:` placeholder. When R24.2
-    holds, nothing is asked, and a flag's value is reported as
-    skipped.
+    config. A value that is neither of the two stays with a warning
+    that the sidebar is left as Herdr ships it when no flag is given,
+    and is written over like any other when one is.
+
+    **A kept value is asked again when this machine shows it did not
+    take**: no flag, the Herdr app on PATH, the install able to ask,
+    the value not `project`, and no sidebar in the app's home
+    (`mods/yng-spaces/main.js`). That is the second machine, and the
+    install that could not ask: the key says one thing and the app's
+    home another, and without the question such a machine is grouped
+    only by someone who knows the flag. A kept `project` is never
+    asked about, because step 7 installs it anyway. The answer that
+    keeps the value reports `kept … (yours, asked again)`, with the
+    same warning when it is neither of the two; a changed answer is
+    `wrote … (your choice, was <old>)`. Whether the home holds a
+    sidebar is read once, beside `<app home>` (R63.4), so step 3 and
+    step 7 cannot disagree.
+
+    `launcher:` keeps the older rule (R56.2): never overridden by its
+    flag, and never asked again. It changes where runs open, not how
+    a sidebar looks, and nothing on the machine can show that a kept
+    launcher did not take. The key is written as `issues:` is
+    (R31.2), just after the template's `# spaces-view:` placeholder.
+    When R24.2 holds, nothing is asked, and a flag's value is
+    reported as skipped.
 3.  **The question** shows the shape it makes, says it writes into the
     Herdr app's own home for every project and not into this one, and
     gives the command that goes back. Enter declines: it changes what
     the person is looking at, outside the project they are installing
     in. `y`, `yes` and `project` accept; `n`, `no`, `herdr` and Enter
-    decline; anything else asks again.
+    decline; anything else asks again. Asked again about a kept
+    value, it first says what the config holds and that no sidebar is
+    installed here, and **Enter then keeps that value** instead of
+    writing `herdr` over it — so declining a second time leaves the
+    config exactly as it was, and a value that is neither of the two
+    is not lost by pressing Enter. Typing `herdr` still answers
+    `herdr` outright.
 4.  **The install** (step 7, per user, not per project), with
     `spaces-view: project`:
     -   without `herdr-app` on PATH, or without `<app home>/layouts/

@@ -580,8 +580,12 @@ clone until you have checked the new one:
     outside this project and changes what you are looking at;
     `-SpacesView` / `--spaces-view <value>` sets it without asking,
     and writes over a value already set -- the one key a flag
-    overrides, so a machine that declined can be grouped by running
-    the install again with it.
+    overrides. A kept value that is not `project` is also **asked
+    about again** when the machine you are installing on has no
+    sidebar in the Herdr app's home: that is the second machine, and
+    the install that had no console to ask in, where the config says
+    one thing and the app says another. Enter keeps what is there, so
+    declining again costs one keypress and changes nothing.
     Nothing of Herdr's is changed or removed, and one command goes
     back:
 
