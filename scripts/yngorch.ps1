@@ -51,6 +51,11 @@
          run, when herdr or the Herdr app is found and the install runs
          in a terminal it can ask in. Otherwise nothing is asked or
          written, and each run detects one.
+         Write the config's spaces-view: key the same way, only if it has
+         no value yet: from -SpacesView, or else by asking whether the
+         Herdr app's Spaces sidebar should gather its spaces under one
+         header per project. Asked only when the Herdr app is found;
+         Enter declines.
       4. Add the two exclude lines to .bare\info\exclude, only if missing.
       5. Copy yngshared.ps1 into the project root and link every worktree,
          and .shared\.claude\ into the root's own .claude\.
@@ -64,6 +69,11 @@
       7. Copy yngv, the file viewer, and yngboard, which opens a worktree's
          run board with it, into -BinDir and put it on your user PATH, only
          if missing. Per user, not per project.
+         With spaces-view: project, also install the grouped Spaces sidebar
+         into the Herdr app's home: the yng-spaces mod, and a yng-main
+         layout cloned from the app's own main layout with its sidebar
+         pointed at that mod. Per user, not per project, and never removed:
+         to go back, run herdr-app do layout.switch '{"name":"main"}'.
       8. Say which herdr products are installed: the herdr CLI and the
          Herdr desktop app, one line each, and nothing written. Both are
          optional. Each run opens its own instance where launcher: says:
@@ -119,6 +129,14 @@
     value yet, without asking; a value already there is kept. Any other
     value stops the install before anything is written.
 
+.PARAMETER SpacesView
+    project or herdr: whether the Herdr desktop app's Spaces sidebar
+    gathers its spaces under one header per project. Written into the
+    config's spaces-view: key only when it has no value yet, without
+    asking; a value already there is kept. project also installs the
+    sidebar in step 7; herdr installs nothing and asks nothing. Any other
+    value stops the install before anything is written.
+
 .PARAMETER SkipLabels
     Do not touch the repository's workflow states (labels, or Bitbucket
     components and milestone).
@@ -148,6 +166,10 @@
 .EXAMPLE
     F:\YNGAIPlaybook\scripts\yngorch.ps1 -Launcher herdr-app
     Each run opens in a Herdr app space; nothing is asked.
+
+.EXAMPLE
+    F:\YNGAIPlaybook\scripts\yngorch.ps1 -SpacesView project
+    Install the grouped Spaces sidebar in the Herdr app; nothing is asked.
 #>
 [CmdletBinding()]
 param(
@@ -156,6 +178,7 @@ param(
     [string]$Provider,
     [string]$IssuesRepo,
     [string]$Launcher,
+    [string]$SpacesView,
     [switch]$SkipLabels,
     [switch]$SkipViewer,
     [string]$BinDir = (Join-Path $HOME '.local\bin')
@@ -220,6 +243,33 @@ function Read-Launcher([bool]$App, [bool]$Cli) {
         if ($a -match '^\d+$' -and [int]$a -ge 1 -and [int]$a -le $choices.Count) { return $choices[[int]$a - 1][0] }
         foreach ($c in $choices) { if ($c[0] -eq $a) { return $a } }
         Write-Host "  Type a number from 1 to $($choices.Count), or press Enter for 1."
+    }
+}
+
+# The spaces-view: values (spec R63.1).
+$spacesViewNames = @('project', 'herdr')
+
+# Asks whether to group the Herdr app's Spaces sidebar by project (spec
+# R63.3) and returns its value. Enter declines: installing it writes to the
+# app's own home, outside this project, and switches the layout the person
+# is looking at, so it is theirs to choose. Anything else asks again.
+function Read-SpacesView {
+    Write-Host '  The Herdr app lists every space flat. The playbook can gather them'
+    Write-Host '  under one header per project, each run''s worktree under its project:'
+    Write-Host ''
+    Write-Host '      YNGAIPlaybook'
+    Write-Host '        |- epic177-yngboardcommand'
+    Write-Host '        `- fix100-login-redirect'
+    Write-Host ''
+    Write-Host '  It installs a mod and a layout into the Herdr app''s own home, for'
+    Write-Host '  every project you open there, and asks an open window to show it. Nothing'
+    Write-Host '  of Herdr''s is changed or removed; to go back, run:'
+    Write-Host '      herdr-app do layout.switch ''{"name":"main"}'''
+    while ($true) {
+        $a = "$(Read-Host '  Group the Spaces sidebar by project? [y/N]')".Trim().ToLower()
+        if (-not $a -or $a -eq 'n' -or $a -eq 'no' -or $a -eq 'herdr') { return 'herdr' }
+        if ($a -eq 'y' -or $a -eq 'yes' -or $a -eq 'project') { return 'project' }
+        Write-Host '  Type y or n, or press Enter for n.'
     }
 }
 
@@ -668,6 +718,14 @@ if ($PSBoundParameters.ContainsKey('Launcher')) {
         throw "-Launcher '$Launcher' is not one of $($launcherNames -join ', '); nothing was written."
     }
 }
+# The Spaces sidebar (spec R63), checked the same way and before anything
+# is written.
+if ($PSBoundParameters.ContainsKey('SpacesView')) {
+    $SpacesView = $SpacesView.ToLower()
+    if ($spacesViewNames -notcontains $SpacesView) {
+        throw "-SpacesView '$SpacesView' is not one of $($spacesViewNames -join ', '); nothing was written."
+    }
+}
 $herdrCli = Get-Command herdr -ErrorAction SilentlyContinue
 $herdrApp = Get-Command herdr-app -ErrorAction SilentlyContinue
 $canAsk = [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
@@ -701,6 +759,7 @@ if ($olds -and ($hasYnga -or @($olds).Count -gt 1)) {
     if (-not $hostKept) { Step 'skipped' "host: $gitHost not written (move .yngaiplaybook\ by hand first, then run again)" }
     if ($IssuesRepo) { Step 'skipped' "issues: $IssuesRepo not written (move .yngaiplaybook\ by hand first, then run again)" }
     if ($Launcher) { Step 'skipped' "launcher: $Launcher not written (move .yngaiplaybook\ by hand first, then run again)" }
+    if ($SpacesView) { Step 'skipped' "spaces-view: $SpacesView not written (move .yngaiplaybook\ by hand first, then run again)" }
 }
 else {
     if ($olds) {
@@ -772,6 +831,30 @@ else {
         $choice = Read-Launcher ([bool]$herdrApp) ([bool]$herdrCli)
         Set-ConfigValue $config 'launcher' $choice
         Step 'wrote' "launcher: $choice (your choice)"
+    }
+    # spaces-view:, only while it has no value (spec R63.2): from
+    # -SpacesView, else asked when the Herdr app is found and there is a
+    # console to ask in. Without the app there is nothing to group.
+    $spacesKept = Get-ConfigValue $config 'spaces-view'
+    if ($spacesKept) {
+        $not = if ($SpacesView -and $SpacesView -ne $spacesKept.ToLower()) { "; -SpacesView $SpacesView not written" } else { '' }
+        Step 'kept' "spaces-view: $spacesKept (yours$not)"
+        if ($spacesViewNames -notcontains $spacesKept.ToLower()) {
+            Step 'warning' "spaces-view: '$spacesKept' is not one of $($spacesViewNames -join ', '); the Spaces sidebar is left as Herdr ships it"
+        }
+    }
+    elseif ($SpacesView) {
+        Set-ConfigValue $config 'spaces-view' $SpacesView
+        Step 'wrote' "spaces-view: $SpacesView (from -SpacesView)"
+    }
+    elseif (-not $herdrApp) { }
+    elseif (-not $canAsk) {
+        Step 'note' 'spaces-view: not set, and not asked (no console to ask in): the Spaces sidebar is left as Herdr ships it; run again with -SpacesView project to group it'
+    }
+    else {
+        $choice = Read-SpacesView
+        Set-ConfigValue $config 'spaces-view' $choice
+        Step 'wrote' "spaces-view: $choice (your choice)"
     }
     $version = ([IO.File]::ReadAllText((Join-Path $playbook 'VERSION'))).Trim()
     $readme = [IO.File]::ReadAllText((Join-Path $playbook 'templates\yngaiplaybookreadme.md')).Replace('{{VERSION}}', $version)
@@ -873,9 +956,67 @@ else {
     }
 }
 
+# 7b. The grouped Spaces sidebar in the Herdr app (spec R63.4), per user and
+# not per project, when the config says project and the app is installed.
+# Pure file writes, so it works whether or not the app's window is open: the
+# mod into its home, then a layout cloned from the app's own main.json -- the
+# version it is running, not one shipped here -- with its sidebar block
+# pointed at the mod. Switching to it needs the window, so an app that is not
+# running is told where to find it instead.
+$spacesEffective = (Get-ConfigValue $config 'spaces-view')
+if ($spacesEffective) { $spacesEffective = $spacesEffective.ToLower() }
+if ($spacesEffective -ne 'project') { }
+elseif (-not $herdrApp) {
+    Step 'skipped' 'Spaces sidebar: herdr-app not found (spaces-view: project; install the Herdr app, then run again)'
+}
+else {
+    $appHome = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { Join-Path $HOME '.config\herdr-app' }
+    $modDir = Join-Path $appHome 'mods\yng-spaces'
+    $shipped = Join-Path $playbook 'templates\herdr\yng-spaces'
+    $mainLayout = Join-Path $appHome 'layouts\main.json'
+    $ourLayout = Join-Path $appHome 'layouts\yng-main.json'
+    if (-not (Test-Path $mainLayout)) {
+        Step 'skipped' "Spaces sidebar: $mainLayout not found (open the Herdr app once so it writes its home, then run again)"
+    }
+    else {
+        New-Item -ItemType Directory -Force $modDir | Out-Null
+        Copy-Item -Force (Join-Path $shipped 'main.js'), (Join-Path $shipped 'mod.json') $modDir
+        Step 'copied' "yng-spaces mod -> $modDir"
+        # The layout is the app's own, with one reference changed, so it
+        # carries whatever blocks this version of Herdr ships.
+        $layout = [IO.File]::ReadAllText($mainLayout)
+        if ($layout -notmatch '"mod"\s*:\s*"spaces"') {
+            Step 'warning' "Spaces sidebar: no spaces block in $mainLayout; wrote no layout (the mod is installed; point a layout's sidebar at yng-spaces by hand)"
+        }
+        else {
+            [IO.File]::WriteAllText($ourLayout,
+                ($layout -replace '"mod"\s*:\s*"spaces"', '"mod": "yng-spaces"'),
+                (New-Object Text.UTF8Encoding $false))
+            Step 'wrote' "$ourLayout (Herdr's main layout, its sidebar on yng-spaces)"
+            # Ask a running window to show it. Only a window can be
+            # switched, and herdr-app answers the console it was started
+            # from, not a script: its reply cannot be read here (captured,
+            # it exits 0 having printed nothing, or panics on the closed
+            # pipe), so this is sent and not checked, and the note below
+            # says the one command that always works.
+            try { & $herdrApp.Source do layout.switch '{"name":"yng-main"}' *> $null } catch { }
+            Step 'note' 'to show it, with the Herdr app open: herdr-app do layout.switch ''{"name":"yng-main"}'' (Ctrl-Shift-L cycles layouts)'
+        }
+        # Herdr never updates a clone, so the mod stays on the version it was
+        # taken from. Say so when the app has moved on.
+        $base = ''
+        try { $base = (Get-Content -Raw (Join-Path $shipped 'mod.json') | ConvertFrom-Json).cloned_from.version } catch { }
+        $appVersion = ''
+        try { $appVersion = ("$(& $herdrApp.Source --version 2>&1)" -split '\s+' | Select-Object -Last 1).Trim() } catch { }
+        if ($base -and $appVersion -and $base -ne $appVersion) {
+            Step 'note' "Spaces sidebar: built from Herdr $base, you run $appVersion; it keeps working, but anything Herdr changed in its own Spaces sidebar since $base is not in it"
+        }
+    }
+}
+
 # 8. herdr and the Herdr app, both optional (spec R56.5): one line each
 # found, nothing written. The config's agent: key stays the person's.
-if ($herdrApp) { Step 'found' "Herdr app at $($herdrApp.Source) (launcher: herdr-app)" }
+if ($herdrApp) { Step 'found' "Herdr app at $($herdrApp.Source) (launcher: herdr-app; spaces-view: project groups its Spaces sidebar)" }
 if ($herdrCli) { Step 'found' "herdr CLI at $($herdrCli.Source) (launcher: herdr)" }
 if (-not ($herdrApp -or $herdrCli)) { Step 'note' 'herdr not found: runs open in a new terminal window (herdr and the Herdr app are optional: https://herdr.dev)' }
 

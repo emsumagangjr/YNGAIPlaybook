@@ -1,7 +1,7 @@
 # Epic Workflow: Bare Repository + Git Worktrees for Agentic Development
 
 > Compiled by Emeterio M. Sumagang Jr. · YNGSoftware (www.yngsoftware.com)  
-> Version 1.16.0 · Created 2026-09-16 · Part of [YNGAIPlaybook](../README.md)
+> Version 1.18.0 · Created 2026-09-16 · Part of [YNGAIPlaybook](../README.md)
 
 ## Purpose
 
@@ -2171,6 +2171,94 @@ Nothing outside a run regenerates a board or calls the provider, and
 `yngorch` gains no command, flag or subcommand for it: a board too old
 to trust is refreshed by starting a run, the only context that already
 holds the data.
+
+------------------------------------------------------------------------
+
+## 26. The Herdr App's Spaces Sidebar, Grouped by Project
+
+With `launcher: herdr-app` (section 25), every run opens its own space
+in the Herdr app, named after its project and worktree. Run a few Epics
+across a few projects and the app's Spaces sidebar is one flat list of
+worktree names, with nothing saying which project each belongs to.
+
+Herdr's own sidebar does nest a worktree space, but only under the
+space of its repository's **main checkout**. This pattern has no main
+checkout: a project is `<project>/.bare` beside its worktrees, so every
+space is a linked worktree and the nesting never fires.
+
+So the playbook ships a sidebar that gathers them:
+
+``` text
+Spaces
+  ~
+YNGAIPlaybook
+  |- YNGAIPlaybook
+  `- epic177-yngboardcommand
+ERP_Django
+  |- ERP_Django
+  `- epic-DigitalBooking2026
+  Spotit
+```
+
+One header per project, that project's spaces under it, and the
+project's own root first. A project showing only its own root keeps its
+single row: a header there would say the name twice. A space in no
+repository (a terminal at home) stays a plain row. Click a header to
+fold its project away; the count says how many are hidden, and the
+space you are working in stays shown, so a run that switches spaces
+never leaves you somewhere the list does not admit to.
+
+### Installing it
+
+`yngorch` asks, once per project, when it finds the Herdr app and runs
+in a terminal it can ask in. Enter declines, because it writes outside
+the project you are installing in. To answer in advance:
+
+``` powershell
+yngorch.ps1 -SpacesView project      # --spaces-view project in yngorch.sh
+```
+
+Either way the answer is kept in the config as `spaces-view: project`
+or `spaces-view: herdr`, and never changed again by an install. No run
+reads it: it is the installer's key, not the orchestrator's.
+
+With `project`, the install writes two things into the Herdr app's own
+home (`HERDR_APP_HOME`, else `~/.config/herdr-app`), per user and not
+per project, so every project you open in the app is grouped:
+
+``` text
+mods/yng-spaces/       the sidebar itself, a clone of Herdr's own
+layouts/yng-main.json  Herdr's main layout, its sidebar block on that mod
+```
+
+The layout is built from the app's own `layouts/main.json` rather than
+shipped, so it carries whatever blocks the Herdr you have installed.
+The install then sends the command that shows it, and prints it too,
+since `herdr-app` answers the console it was started from and a script
+cannot read its reply:
+
+``` powershell
+herdr-app do layout.switch '{"name":"yng-main"}'
+```
+
+### Living with it
+
+Herdr replaces its own mods and layouts on every start, and never
+touches a clone. That cuts both ways: the sidebar is yours and survives
+every Herdr update, and it does **not** gain what Herdr adds to its own
+sidebar afterwards. The install says so when the app has moved past the
+version the mod was taken from (`mod.json`'s `cloned_from.version`);
+reinstalling with a newer playbook is what moves it on.
+
+Nothing of Herdr's is changed or removed, so going back is one command:
+
+``` powershell
+herdr-app do layout.switch '{"name":"main"}'
+```
+
+Setting `spaces-view: herdr` afterwards stops the reinstall; it removes
+nothing, because another project's install may have put those files
+there and they are yours once written.
 
 ------------------------------------------------------------------------
 

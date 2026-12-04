@@ -215,3 +215,37 @@ Dated log of options refused, one line of why each.
   instance stays open with the hand-back on screen, and a forced
   removal could discard work; a refused sweep reports and tries again
   next time.
+- **2026-12-04** Refused: one space per project with a tab per run,
+  which is the Herdr app's own model for it
+  (emsumagangjr/YNGAIPlaybook#191). It would have meant changing what
+  a run opens, from `space.new` to a tab in a space found by name, and
+  consolidating the spaces a person already has; grouping the sidebar
+  leaves every run, and `launch.md`, exactly as they are.
+- **2026-12-04** Refused: shipping the `yng-main` layout as a file
+  (emsumagangjr/YNGAIPlaybook#191). A layout carries every block of
+  the Herdr version it was taken from, so a shipped one would go stale
+  against the app it is installed beside; building it from the app's
+  own `layouts/main.json`, one reference changed, keeps whatever that
+  version ships.
+- **2026-12-04** Refused: patching the app's freshly cloned `spaces`
+  mod rather than shipping a whole `main.js`
+  (emsumagangjr/YNGAIPlaybook#191). A textual patch against a file
+  Herdr rewrites between versions fails silently and leaves no
+  sidebar; a whole file is honest about what it is, and the version
+  note says when the app has moved past it.
+- **2026-12-04** Refused: reading `herdr-app do`'s reply to report
+  whether the layout was shown (emsumagangjr/YNGAIPlaybook#191). It
+  answers the console it was started from: captured in a script it
+  prints nothing, or panics on the closed pipe, whether or not the
+  window is open. The install sends the command and prints it, instead
+  of claiming an outcome it cannot see.
+- **2026-12-04** Refused: installing the grouped sidebar by default,
+  without asking (emsumagangjr/YNGAIPlaybook#191). It writes outside
+  the project being installed, into the app's own home, and changes
+  what the person is looking at; the owner chose a question that Enter
+  declines.
+- **2026-12-04** Refused: a `spaces-view: herdr` value that removes an
+  installed sidebar (emsumagangjr/YNGAIPlaybook#191). The files are
+  the person's once written, and another project's install may have
+  put them there; the value only stops the reinstall, and going back
+  is one documented command.

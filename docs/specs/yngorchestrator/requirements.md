@@ -47,6 +47,7 @@ skills/yngorchestrator/report.md    the completion report format (R1)
 agents/slice-worker.md              the worker (R2)
 templates/yngorchestratorconfig.yml the project config template (R7)
 templates/yngaiplaybookreadme.md    the root folder's README template (R26)
+templates/herdr/yng-spaces/         the Herdr app's Spaces sidebar, grouped by project (R63)
 ```
 
 Each step lives in its own file, reached from `SKILL.md` only when that
@@ -1459,3 +1460,91 @@ Issue: emsumagangjr/YNGAIPlaybook#124
 1.  Guide section 25 describes the deferred removal and the sweep.
 2.  CHANGELOG entry; `VERSION`, the skill's `metadata.version` and the
     guide header move to 1.14.1.
+
+## R63 The grouped Spaces sidebar
+
+Issue: emsumagangjr/YNGAIPlaybook#191
+
+The Herdr app (R55.1) lists every space flat. Its own sidebar nests a
+worktree space under its main checkout's, which never fires on the
+layout this playbook works in: `<project>/.bare` beside its worktrees
+(R5), where every space is a linked worktree and none is the main
+checkout. So a person running several Epics across several projects
+reads one flat list of worktree names with no project in it. The
+playbook ships a sidebar that gathers them, and the install offers it.
+
+1.  `spaces-view:` takes `project | herdr`. `project` installs the
+    grouped sidebar; `herdr` leaves the app as it ships. Absent or
+    empty means `herdr`, and the question is asked again on the next
+    install that can ask. No run reads the key: it is read by
+    `yngorch`, at install, and shapes nothing the orchestrator does.
+2.  `yngorch` (`.ps1` and `.sh`, at parity) takes `-SpacesView` /
+    `--spaces-view project|herdr`, in any case. Any other value stops
+    the install before anything is written. In step 3, after
+    `launcher:`, while the config has no `spaces-view:` value:
+    -   with the flag, it writes the flag's value, without asking;
+    -   without it, when the Herdr app is on PATH and the install can
+        ask (R56.2's test), it asks;
+    -   when it cannot ask, it writes nothing and prints a `note`
+        naming the flag; without the Herdr app it says nothing here.
+    A value already set is kept and reported, never changed, the
+    flag's differing value named as not written; a value that is
+    neither stays, with a warning that the sidebar is left as Herdr
+    ships it. The key is written as `issues:` is (R31.2), just after
+    the template's `# spaces-view:` placeholder. When R24.2 holds,
+    nothing is asked, and a flag's value is reported as skipped.
+3.  **The question** shows the shape it makes, says it writes into the
+    Herdr app's own home for every project and not into this one, and
+    gives the command that goes back. Enter declines: it changes what
+    the person is looking at, outside the project they are installing
+    in. `y`, `yes` and `project` accept; `n`, `no`, `herdr` and Enter
+    decline; anything else asks again.
+4.  **The install** (step 7, per user, not per project), with
+    `spaces-view: project`:
+    -   without `herdr-app` on PATH, or without `<app home>/layouts/
+        main.json` (the app has never run), it writes nothing and
+        reports `skipped`, naming what to do;
+    -   else it copies `templates/herdr/yng-spaces/` (`main.js`,
+        `mod.json`) into `<app home>/mods/yng-spaces/`, and writes
+        `<app home>/layouts/yng-main.json`: the app's own
+        `layouts/main.json`, its one `"mod": "spaces"` reference
+        changed to `"mod": "yng-spaces"`, so the layout carries
+        whatever blocks the installed Herdr ships. A `main.json` with
+        no such reference is a warning, and no layout is written.
+    `<app home>` is `HERDR_APP_HOME`, else `~/.config/herdr-app`.
+    Herdr replaces its own mods and layouts on every start but never
+    touches a clone, so both files stay as written until a reinstall
+    overwrites them. Nothing of Herdr's is changed or removed, and
+    `spaces-view: herdr` later removes nothing: it only stops the
+    reinstall.
+5.  **Showing it.** The install sends `herdr-app do layout.switch
+    '{"name":"yng-main"}'` and does not check it: `herdr-app` answers
+    the console it was started from, so a script reading its reply
+    gets nothing, or a panic on the closed pipe, whether or not the
+    window is open. It then prints a `note` with that command, which
+    works whenever the window is open.
+6.  **The mod** is a clone of the app's shipped `spaces` mod, changed
+    in four places, each one named in its header comment with the
+    version it was taken from (`mod.json`'s `cloned_from.version`):
+    every space in a repository goes under that repository's header,
+    main checkout or not; a space at a project root, which Git calls
+    no repository, is keyed to the same project as the worktrees it
+    owns, through `<root>/.bare`; a header is drawn per project and
+    folds its project away when clicked, the space in use staying
+    shown; and a project showing only its own root keeps its single
+    row, with no header to say its name twice. Herdr never updates a
+    clone, so when the installed app's version differs from
+    `cloned_from.version` the install prints a `note` saying so.
+7.  Step 8's Herdr app `found` line names `spaces-view: project`
+    beside `launcher: herdr-app`.
+
+## R64 Documentation and version
+
+Issue: emsumagangjr/YNGAIPlaybook#191
+
+1.  The config template's `spaces-view` setting, INSTALL (including
+    what an agent doing the install asks the person), README and guide
+    section 26 describe the two values, what is installed and where,
+    the question, and how to go back.
+2.  CHANGELOG entry; `VERSION`, the skill's `metadata.version` and the
+    guide header move to 1.18.0.
