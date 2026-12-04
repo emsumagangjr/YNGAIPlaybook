@@ -4,6 +4,24 @@ All notable changes to YNGAIPlaybook are documented here. The version in `VERSIO
 
 ---
 
+## [1.19.0] — 2026-12-04
+
+`-SpacesView` / `--spaces-view` writes over a `spaces-view:` already set, so a machine that declined the grouped Spaces sidebar once can be grouped by running the install again (emsumagangjr/YNGAIPlaybook#191).
+
+### Changed
+- `yngorch` (`.ps1` and `.sh`): the flag now **overrides a kept `spaces-view:` value**. Given and differing, it is written over and reported as `wrote`, naming what the value was (`spaces-view: project (from -SpacesView, was herdr)`); given and agreeing, or absent, the value is `kept` and nothing is written, as before. A value that is neither `project` nor `herdr` still stays with a warning when no flag is given, and is now written over like any other when one is — so a config a person hand-edited into a typo is repaired by the flag instead of needing the file opened. Spec R63.2.
+- Writing `herdr` over a `project` adds a `note` that an installed sidebar is left where it is, with `herdr-app do layout.switch '{"name":"main"}'` to go back. The value only ever stopped the reinstall (R63.4) and still removes nothing; the note says so at the moment a person would otherwise expect the sidebar to disappear.
+- Why: `spaces-view:` is written once and never changed by a later install, which is right for an install that did not ask — but it left no way to change the key except editing `.yngaiplaybook/yngorchestratorconfig.yml` by hand. A reinstall on a second machine, where the question was declined or never asked (an agent or script install writes nothing and prints a note), reported `kept` and ignored the flag, so the sidebar never arrived and the output said so only in passing.
+- INSTALL (both the agent's install notes and the `spaces-view` setting), guide section 26 and the config template's `spaces-view` comment say the flag overrides, and that this is the one key where it does. README is unchanged: its one mention of the key never stated the older rule.
+
+### Decisions
+- `launcher:` deliberately keeps the older rule and is **not** overridden by `-Launcher` / `--launcher`: it changes where every run opens, which is a person's standing choice about their machine, not a display setting that can be looked at and changed back with one command. Recorded in `docs/specs/yngorchestrator/decisions.md`.
+
+### Notes
+- The branch is checked on both installers across seven cases (no value with and without the flag, a kept value the flag agrees with, a kept value it differs from in each direction, a kept value that is neither, and no value with no flag and no console), with `set_config_value` / `Set-ConfigValue` confirmed to replace an existing `spaces-view:` line rather than add a second one, and to keep each line's own ending. Both report the same words in the same cases. Not checked: a full install run end to end on either platform.
+
+---
+
 ## [1.18.0] — 2026-12-04
 
 The Herdr app's Spaces sidebar can gather every run under the project it belongs to, and `yngorch` offers it during the install (emsumagangjr/YNGAIPlaybook#191).

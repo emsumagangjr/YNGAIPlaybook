@@ -244,6 +244,15 @@ Dated log of options refused, one line of why each.
   the project being installed, into the app's own home, and changes
   what the person is looking at; the owner chose a question that Enter
   declines.
+- **2026-12-04** `-SpacesView` / `--spaces-view` overrides a
+  `spaces-view:` already set, and is the only flag that overrides its
+  key (emsumagangjr/YNGAIPlaybook#191). Written once and never
+  changed, the key could be moved only by hand-editing the config, so
+  a second machine that declined the question, or was installed by an
+  agent that could not ask, could not be grouped by any later
+  install. `launcher:` keeps the older rule: it decides where every
+  run opens, a standing choice about the machine, where this one is a
+  sidebar that one documented command puts back.
 - **2026-12-04** Refused: a `spaces-view: herdr` value that removes an
   installed sidebar (emsumagangjr/YNGAIPlaybook#191). The files are
   the person's once written, and another project's install may have
