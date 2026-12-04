@@ -244,6 +244,18 @@ Dated log of options refused, one line of why each.
   the project being installed, into the app's own home, and changes
   what the person is looking at; the owner chose a question that Enter
   declines.
+- **2026-12-04** A kept `spaces-view:` is asked about again when the
+  machine has no sidebar installed, and Enter then keeps the value
+  (emsumagangjr/YNGAIPlaybook#191). Overriding by flag fixed the
+  second machine only for a person who knew the flag; the install
+  still said `kept` and asked nothing. The five conditions keep it
+  from being a nag with nothing behind it: the app is here, there is
+  a console, the value is not `project`, and the app's home shows no
+  sidebar. Refused: a third value for the key that would stop the
+  question for good, since Enter already writes nothing and one
+  documented command puts a grouped sidebar back. `launcher:` is not
+  asked again: nothing on the machine can show that a kept launcher
+  did not take.
 - **2026-12-04** `-SpacesView` / `--spaces-view` overrides a
   `spaces-view:` already set, and is the only flag that overrides its
   key (emsumagangjr/YNGAIPlaybook#191). Written once and never

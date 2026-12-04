@@ -233,9 +233,14 @@ merge:
 #   finds the Herdr app and runs in a terminal it can ask in; Enter
 #   declines, because installing writes outside this project, into the
 #   app's own home, and switches the layout you are looking at. An install
-#   never changes a value you set on its own -- but the flag does, writing
-#   over it, which is how you group a machine that declined once without
-#   editing this file. It adds this setting when it is missing.
+#   never changes a value you set without either asking you or being given
+#   the flag -- the flag writes over it, which is how you group a machine
+#   that declined once without editing this file. It adds this setting when
+#   it is missing.
+# Asked again: when this value is not project and the machine you are
+#   installing on has no sidebar in the Herdr app's home, the install puts
+#   the question again -- the second machine, and the install that had no
+#   terminal to ask in. Enter keeps this value as it is.
 # Installed per user, not per project, so it shows every project you open
 #   in the app, whichever project you ran the install from. It replaces
 #   nothing of Herdr's and removes nothing: setting this back to herdr

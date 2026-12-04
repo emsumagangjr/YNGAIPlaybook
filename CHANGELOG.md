@@ -4,6 +4,26 @@ All notable changes to YNGAIPlaybook are documented here. The version in `VERSIO
 
 ---
 
+## [1.20.0] — 2026-12-04
+
+An install asks about the Spaces sidebar again when the machine it is running on has none, so a second machine is grouped without anyone having to know the flag (emsumagangjr/YNGAIPlaybook#191).
+
+### Changed
+- `yngorch` (`.ps1` and `.sh`): a kept `spaces-view:` is **put as a question again** when the machine shows the value did not take — no flag given, the Herdr app on PATH, a console to ask in, the value not `project`, and no `mods/yng-spaces/main.js` in the app's home. That is the second machine, and the install that had no console and so wrote nothing: the config said one thing and the app's home another, and nothing in the output led anywhere except a `kept` line. A kept `project` is never asked about, because step 7 installs it anyway. Spec R63.2.
+- **Enter keeps the kept value** on such a question, rather than answering `herdr` as a first ask does (R63.3). Declining a second time therefore leaves the config byte-identical, and a hand-typed value that is neither `project` nor `herdr` is not lost by pressing Enter; typing `herdr` still answers `herdr` outright. The question says what the config holds and that this machine has no sidebar, so it reads as a repair and not as the installer forgetting an answer.
+- Keeping the value reports `kept … (yours, asked again)` — distinct from a plain `kept`, so the output says a question was put. A changed answer reports `wrote … (your choice, was <old>)`.
+- `<app home>` and whether it holds a sidebar are now read once, beside the `herdr-app` detection, and used by both step 3's question and step 7's install, so the two cannot disagree about what is installed.
+- Why: 1.19.0 made `-SpacesView` override a kept value, which fixed the second machine only for someone who already knew to pass the flag. A reinstall still said `kept` and asked nothing, which is what it had always done and what it had just been told to keep doing.
+
+### Decisions
+- `launcher:` keeps the older rule on both counts — never overridden by its flag, never asked again. It changes where every run opens, and nothing on the machine can show that a kept launcher did not take, so there is no equivalent of a missing sidebar to notice. Recorded in `docs/specs/yngorchestrator/decisions.md`.
+- The question returns on every install that meets the five conditions, so a person who means `herdr` and keeps the Herdr app installed is asked once per install until they are not. Enter is one keypress and writes nothing; an explicit `--spaces-view herdr` silences it only until the next install. A value that stops the question for good was considered and left out: it is a third value for the key, and the one documented command already puts a grouped sidebar back.
+
+### Notes
+- Checked on both installers across nine cases (a declined value with no sidebar answered both ways; a declined value with the sidebar present; a kept `project` with no sidebar; no Herdr app; no console; the flag given; a first ask; and an invalid kept value answered with Enter), with the question function driven through its own inputs to confirm Enter keeps `herdr`, `project` and an invalid value alike while `herdr`, `y` and `project` answer outright. Both installers print the same words, ask in the same cases, and leave the same config. Not checked: a full install run end to end on either platform.
+
+---
+
 ## [1.19.0] — 2026-12-04
 
 `-SpacesView` / `--spaces-view` writes over a `spaces-view:` already set, so a machine that declined the grouped Spaces sidebar once can be grouped by running the install again (emsumagangjr/YNGAIPlaybook#191).

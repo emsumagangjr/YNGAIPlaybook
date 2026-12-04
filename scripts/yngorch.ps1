@@ -56,7 +56,10 @@
          value (the only key a flag overrides): from the flag, or
          else by asking whether the Herdr app's Spaces sidebar should
          gather its spaces under one header per project. Asked only
-         when the Herdr app is found; Enter declines.
+         when the Herdr app is found; Enter declines. A kept value
+         that is not project is asked about again when this machine
+         has no sidebar installed -- the second machine, and the
+         install that could not ask -- and Enter then keeps it.
       4. Add the two exclude lines to .bare\info\exclude, only if missing.
       5. Copy yngshared.ps1 into the project root and link every worktree,
          and .shared\.claude\ into the root's own .claude\.
@@ -255,7 +258,7 @@ $spacesViewNames = @('project', 'herdr')
 # R63.3) and returns its value. Enter declines: installing it writes to the
 # app's own home, outside this project, and switches the layout the person
 # is looking at, so it is theirs to choose. Anything else asks again.
-function Read-SpacesView {
+function Read-SpacesView([string]$Kept) {
     Write-Host '  The Herdr app lists every space flat. The playbook can gather them'
     Write-Host '  under one header per project, each run''s worktree under its project:'
     Write-Host ''
@@ -267,9 +270,16 @@ function Read-SpacesView {
     Write-Host '  every project you open there, and asks an open window to show it. Nothing'
     Write-Host '  of Herdr''s is changed or removed; to go back, run:'
     Write-Host '      herdr-app do layout.switch ''{"name":"main"}'''
+    if ($Kept) {
+        Write-Host ''
+        Write-Host "  Your config says spaces-view: $Kept, and this machine has no sidebar"
+        Write-Host '  installed. Enter keeps it as it is.'
+    }
+    $decline = if ($Kept) { $Kept } else { 'herdr' }
     while ($true) {
         $a = "$(Read-Host '  Group the Spaces sidebar by project? [y/N]')".Trim().ToLower()
-        if (-not $a -or $a -eq 'n' -or $a -eq 'no' -or $a -eq 'herdr') { return 'herdr' }
+        if (-not $a -or $a -eq 'n' -or $a -eq 'no') { return $decline }
+        if ($a -eq 'herdr') { return 'herdr' }
         if ($a -eq 'y' -or $a -eq 'yes' -or $a -eq 'project') { return 'project' }
         Write-Host '  Type y or n, or press Enter for n.'
     }
@@ -731,6 +741,11 @@ if ($PSBoundParameters.ContainsKey('SpacesView')) {
 $herdrCli = Get-Command herdr -ErrorAction SilentlyContinue
 $herdrApp = Get-Command herdr-app -ErrorAction SilentlyContinue
 $canAsk = [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
+# The Herdr app's home, and whether a sidebar is already in it: step 3 asks
+# about a kept value again only when this machine shows it did not take, and
+# step 7 writes here. One place, so the two cannot disagree.
+$appHome = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { Join-Path $HOME '.config\herdr-app' }
+$spacesInstalled = Test-Path (Join-Path $appHome 'mods\yng-spaces\main.js')
 # GitLab and Bitbucket are worked with jq, besides glab or curl; GitHub
 # needs none (gh reads JSON itself).
 if ($gitProvider -ne 'github' -and -not (Get-Command jq -ErrorAction SilentlyContinue)) {
@@ -842,17 +857,38 @@ else {
     # declined once could not be grouped by any later install without it.
     $spacesKept = Get-ConfigValue $config 'spaces-view'
     $spacesFlag = $PSBoundParameters.ContainsKey('SpacesView')
-    if ($spacesKept -and (-not $spacesFlag -or $SpacesView -eq $spacesKept.ToLower())) {
-        Step 'kept' "spaces-view: $spacesKept (yours)"
-        if ($spacesViewNames -notcontains $spacesKept.ToLower()) {
-            Step 'warning' "spaces-view: '$spacesKept' is not one of $($spacesViewNames -join ', '); the Spaces sidebar is left as Herdr ships it"
-        }
-    }
-    elseif ($spacesKept) {
+    $spacesLow = if ($spacesKept) { $spacesKept.ToLower() } else { '' }
+    # A kept value is put again only when this machine shows it did not take:
+    # the app is here, there is a console, no sidebar sits in the app's home,
+    # and the value is not project -- project needs no question, step 7
+    # installs it. That is the second machine, and the install that could not
+    # ask: the key says one thing and the app home another. Enter keeps it.
+    $spacesAskAgain = $spacesKept -and -not $spacesFlag -and $herdrApp -and $canAsk `
+        -and $spacesLow -ne 'project' -and -not $spacesInstalled
+    if ($spacesKept -and $spacesFlag -and $SpacesView -ne $spacesLow) {
         Set-ConfigValue $config 'spaces-view' $SpacesView
         Step 'wrote' "spaces-view: $SpacesView (from -SpacesView, was $spacesKept)"
         if ($SpacesView -eq 'herdr') {
             Step 'note' 'an installed sidebar is left where it is; to go back to Herdr''s own, with the app open: herdr-app do layout.switch ''{"name":"main"}'''
+        }
+    }
+    elseif ($spacesAskAgain) {
+        $choice = Read-SpacesView $spacesKept
+        if ($choice -eq $spacesLow) {
+            Step 'kept' "spaces-view: $spacesKept (yours, asked again)"
+            if ($spacesViewNames -notcontains $spacesLow) {
+                Step 'warning' "spaces-view: '$spacesKept' is not one of $($spacesViewNames -join ', '); the Spaces sidebar is left as Herdr ships it"
+            }
+        }
+        else {
+            Set-ConfigValue $config 'spaces-view' $choice
+            Step 'wrote' "spaces-view: $choice (your choice, was $spacesKept)"
+        }
+    }
+    elseif ($spacesKept) {
+        Step 'kept' "spaces-view: $spacesKept (yours)"
+        if ($spacesViewNames -notcontains $spacesLow) {
+            Step 'warning' "spaces-view: '$spacesKept' is not one of $($spacesViewNames -join ', '); the Spaces sidebar is left as Herdr ships it"
         }
     }
     elseif ($spacesFlag) {
@@ -982,7 +1018,6 @@ elseif (-not $herdrApp) {
     Step 'skipped' 'Spaces sidebar: herdr-app not found (spaces-view: project; install the Herdr app, then run again)'
 }
 else {
-    $appHome = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { Join-Path $HOME '.config\herdr-app' }
     $modDir = Join-Path $appHome 'mods\yng-spaces'
     $shipped = Join-Path $playbook 'templates\herdr\yng-spaces'
     $mainLayout = Join-Path $appHome 'layouts\main.json'

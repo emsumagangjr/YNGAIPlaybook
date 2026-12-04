@@ -1,7 +1,7 @@
 # Epic Workflow: Bare Repository + Git Worktrees for Agentic Development
 
 > Compiled by Emeterio M. Sumagang Jr. · YNGSoftware (www.yngsoftware.com)  
-> Version 1.19.0 · Created 2026-09-16 · Part of [YNGAIPlaybook](../README.md)
+> Version 1.20.0 · Created 2026-09-16 · Part of [YNGAIPlaybook](../README.md)
 
 ## Purpose
 
@@ -2222,9 +2222,12 @@ Either way the answer is kept in the config as `spaces-view: project`
 or `spaces-view: herdr`, and no later install changes it on its own.
 Passing the flag again does change it: `-SpacesView` /
 `--spaces-view` writes over a value already set, which is the one way
-to change this key without opening the config, and the way to group a
-machine that declined the question once. No run reads it: it is the
-installer's key, not the orchestrator's.
+to change this key without opening the config. An install also asks
+again, on its own, when the kept value is not `project` and the
+machine has no sidebar in the Herdr app's home — the second machine,
+and the install that had no terminal to ask in. Enter keeps the value
+as it is, so declining a second time changes nothing. No run reads
+it: it is the installer's key, not the orchestrator's.
 
 With `project`, the install writes two things into the Herdr app's own
 home (`HERDR_APP_HOME`, else `~/.config/herdr-app`), per user and not
