@@ -74,9 +74,11 @@
          run board with it, into -BinDir and put it on your user PATH, only
          if missing. Per user, not per project.
          With spaces-view: project, also install the grouped Spaces sidebar
-         into the Herdr app's home: the yng-spaces mod, and a yng-main
-         layout cloned from the app's own main layout with its sidebar
-         pointed at that mod. Per user, not per project, and never removed:
+         into the Herdr app's home: a mod, and a yng-main layout cloned
+         from the app's own main layout with its Spaces block pointed at
+         that mod -- yng-spaces where the layout uses Herdr's spaces mod,
+         yng-sheet-side where it uses sheet-side's spaces part (Herdr app
+         0.1.20 on). Per user, not per project, and never removed:
          to go back, run herdr-app do layout.switch '{"name":"main"}'.
       8. Say which herdr products are installed: the herdr CLI and the
          Herdr desktop app, one line each, and nothing written. Both are
@@ -745,7 +747,8 @@ $canAsk = [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
 # about a kept value again only when this machine shows it did not take, and
 # step 7 writes here. One place, so the two cannot disagree.
 $appHome = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { Join-Path $HOME '.config\herdr-app' }
-$spacesInstalled = Test-Path (Join-Path $appHome 'mods\yng-spaces\main.js')
+$spacesInstalled = (Test-Path (Join-Path $appHome 'mods\yng-spaces\main.js')) -or
+    (Test-Path (Join-Path $appHome 'mods\yng-sheet-side\spaces.js'))
 # GitLab and Bitbucket are worked with jq, besides glab or curl; GitHub
 # needs none (gh reads JSON itself).
 if ($gitProvider -ne 'github' -and -not (Get-Command jq -ErrorAction SilentlyContinue)) {
@@ -1008,9 +1011,16 @@ else {
 # not per project, when the config says project and the app is installed.
 # Pure file writes, so it works whether or not the app's window is open: the
 # mod into its home, then a layout cloned from the app's own main.json -- the
-# version it is running, not one shipped here -- with its sidebar block
+# version it is running, not one shipped here -- with its Spaces block
 # pointed at the mod. Switching to it needs the window, so an app that is not
 # running is told where to find it instead.
+#
+# Which mod depends on how that main.json draws its Spaces list, looked at on
+# every install: up to Herdr app 0.1.18 a block of its own spaces mod, which
+# yng-spaces stands in for; from 0.1.20 the sheet layout, whose sidebar is
+# one sheet-side mod in parts, where yng-sheet-side stands in for the spaces
+# part alone and the top, agents and foot parts stay on Herdr's sheet-side.
+# A main.json of neither shape is left alone, and nothing is written.
 $spacesEffective = (Get-ConfigValue $config 'spaces-view')
 if ($spacesEffective) { $spacesEffective = $spacesEffective.ToLower() }
 if ($spacesEffective -ne 'project') { }
@@ -1018,45 +1028,57 @@ elseif (-not $herdrApp) {
     Step 'skipped' 'Spaces sidebar: herdr-app not found (spaces-view: project; install the Herdr app, then run again)'
 }
 else {
-    $modDir = Join-Path $appHome 'mods\yng-spaces'
-    $shipped = Join-Path $playbook 'templates\herdr\yng-spaces'
     $mainLayout = Join-Path $appHome 'layouts\main.json'
     $ourLayout = Join-Path $appHome 'layouts\yng-main.json'
+    $modName = ''
     if (-not (Test-Path $mainLayout)) {
         Step 'skipped' "Spaces sidebar: $mainLayout not found (open the Herdr app once so it writes its home, then run again)"
     }
     else {
-        New-Item -ItemType Directory -Force $modDir | Out-Null
-        Copy-Item -Force (Join-Path $shipped 'main.js'), (Join-Path $shipped 'mod.json') $modDir
-        Step 'copied' "yng-spaces mod -> $modDir"
         # The layout is the app's own, with one reference changed, so it
         # carries whatever blocks this version of Herdr ships.
         $layout = [IO.File]::ReadAllText($mainLayout)
-        if ($layout -notmatch '"mod"\s*:\s*"spaces"') {
-            Step 'warning' "Spaces sidebar: no spaces block in $mainLayout; wrote no layout (the mod is installed; point a layout's sidebar at yng-spaces by hand)"
+        $spacesMod = '"mod"\s*:\s*"spaces"'
+        $sheetSpaces = '("mod"\s*:\s*)"sheet-side"(\s*,\s*"props"\s*:\s*\{\s*"part"\s*:\s*"spaces")'
+        if ($layout -match $spacesMod) {
+            $modName = 'yng-spaces'
+            $ours = $layout -replace $spacesMod, '"mod": "yng-spaces"'
+            $how = 'its sidebar on yng-spaces'
+        }
+        elseif ($layout -match $sheetSpaces) {
+            $modName = 'yng-sheet-side'
+            $ours = $layout -replace $sheetSpaces, '$1"yng-sheet-side"$2'
+            $how = 'its Spaces block on yng-sheet-side, the rest of its sidebar on Herdr''s sheet-side'
         }
         else {
-            [IO.File]::WriteAllText($ourLayout,
-                ($layout -replace '"mod"\s*:\s*"spaces"', '"mod": "yng-spaces"'),
-                (New-Object Text.UTF8Encoding $false))
-            Step 'wrote' "$ourLayout (Herdr's main layout, its sidebar on yng-spaces)"
-            # Ask a running window to show it. Only a window can be
-            # switched, and herdr-app answers the console it was started
-            # from, not a script: its reply cannot be read here (captured,
-            # it exits 0 having printed nothing, or panics on the closed
-            # pipe), so this is sent and not checked, and the note below
-            # says the one command that always works.
-            try { & $herdrApp.Source do layout.switch '{"name":"yng-main"}' *> $null } catch { }
-            Step 'note' 'to show it, with the Herdr app open: herdr-app do layout.switch ''{"name":"yng-main"}'' (Ctrl-Shift-L cycles layouts)'
+            Step 'warning' "Spaces sidebar: no Spaces block this install knows in $mainLayout (neither a spaces mod nor sheet-side's spaces part); wrote nothing, the sidebar stays as Herdr ships it"
         }
+    }
+    if ($modName) {
+        $modDir = Join-Path $appHome "mods\$modName"
+        $shipped = Join-Path $playbook "templates\herdr\$modName"
+        New-Item -ItemType Directory -Force $modDir | Out-Null
+        Get-ChildItem -File $shipped | Copy-Item -Force -Destination $modDir
+        Step 'copied' "$modName mod -> $modDir"
+        [IO.File]::WriteAllText($ourLayout, $ours, (New-Object Text.UTF8Encoding $false))
+        Step 'wrote' "$ourLayout (Herdr's main layout, $how)"
+        # Ask a running window to show it. Only a window can be switched,
+        # and herdr-app answers the console it was started from, not a
+        # script: its reply cannot be read here (captured, it exits 0
+        # having printed nothing, or panics on the closed pipe), so this is
+        # sent and not checked, and the note below says the one command
+        # that always works.
+        try { & $herdrApp.Source do layout.switch '{"name":"yng-main"}' *> $null } catch { }
+        Step 'note' 'to show it, with the Herdr app open: herdr-app do layout.switch ''{"name":"yng-main"}'' (Ctrl-Shift-L cycles layouts)'
         # Herdr never updates a clone, so the mod stays on the version it was
-        # taken from. Say so when the app has moved on.
+        # taken from: the one just installed, whichever shape it was for. Say
+        # so when the app has moved on.
         $base = ''
         try { $base = (Get-Content -Raw (Join-Path $shipped 'mod.json') | ConvertFrom-Json).cloned_from.version } catch { }
         $appVersion = ''
         try { $appVersion = ("$(& $herdrApp.Source --version 2>&1)" -split '\s+' | Select-Object -Last 1).Trim() } catch { }
         if ($base -and $appVersion -and $base -ne $appVersion) {
-            Step 'note' "Spaces sidebar: built from Herdr $base, you run $appVersion; it keeps working, but anything Herdr changed in its own Spaces sidebar since $base is not in it"
+            Step 'note' "Spaces sidebar: $modName built from Herdr $base, you run $appVersion; it keeps working, but anything Herdr changed in its own Spaces sidebar since $base is not in it"
         }
     }
 }

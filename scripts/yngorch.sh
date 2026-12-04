@@ -72,9 +72,11 @@
 #      PATH it prints the line to add to your shell's startup file; it edits
 #      none itself.
 #      With spaces-view: project, also install the grouped Spaces sidebar
-#      into the Herdr app's home: the yng-spaces mod, and a yng-main layout
-#      cloned from the app's own main layout with its sidebar pointed at
-#      that mod. Per user, not per project, and never removed: to go back,
+#      into the Herdr app's home: a mod, and a yng-main layout cloned from
+#      the app's own main layout with its Spaces block pointed at that mod
+#      -- yng-spaces where the layout uses Herdr's spaces mod,
+#      yng-sheet-side where it uses sheet-side's spaces part (Herdr app
+#      0.1.20 on). Per user, not per project, and never removed: to go back,
 #      run herdr-app do layout.switch '{"name":"main"}'.
 #   8. Say which herdr products are installed: the herdr CLI and the
 #      Herdr desktop app, one line each, and nothing written. Both are
@@ -780,7 +782,9 @@ can_ask=0; [ -t 0 ] && [ -t 1 ] && can_ask=1
 # about a kept value again only when this machine shows it did not take, and
 # step 7 writes here. One place, so the two cannot disagree.
 app_home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
-spaces_installed=0; [ -f "$app_home/mods/yng-spaces/main.js" ] && spaces_installed=1
+spaces_installed=0
+{ [ -f "$app_home/mods/yng-spaces/main.js" ] || [ -f "$app_home/mods/yng-sheet-side/spaces.js" ]; } \
+    && spaces_installed=1
 # GitLab and Bitbucket are worked with jq, besides glab or curl; GitHub
 # needs none (gh reads JSON itself).
 if [ "$git_provider" != github ] && ! command -v jq >/dev/null 2>&1; then
@@ -1028,53 +1032,85 @@ fi
 # not per project, when the config says project and the app is installed.
 # Pure file writes, so it works whether or not the app's window is open: the
 # mod into its home, then a layout cloned from the app's own main.json -- the
-# version it is running, not one shipped here -- with its sidebar block
+# version it is running, not one shipped here -- with its Spaces block
 # pointed at the mod. Switching to it needs the window, so an app that is not
 # running is told where to find it instead.
+#
+# Which mod depends on how that main.json draws its Spaces list, looked at on
+# every install: up to Herdr app 0.1.18 a block of its own spaces mod, which
+# yng-spaces stands in for; from 0.1.20 the sheet layout, whose sidebar is
+# one sheet-side mod in parts, where yng-sheet-side stands in for the spaces
+# part alone and the top, agents and foot parts stay on Herdr's sheet-side.
+# A main.json of neither shape is left alone, and nothing is written.
 spaces_effective=$(lower "$(config_value "$config" spaces-view)")
 if [ "$spaces_effective" != project ]; then :
 elif [ -z "$herdr_app" ]; then
     step skipped "Spaces sidebar: herdr-app not found (spaces-view: project; install the Herdr app, then run again)"
 else
-    mod_dir="$app_home/mods/yng-spaces"
-    shipped="$playbook/templates/herdr/yng-spaces"
     main_layout="$app_home/layouts/main.json"
     our_layout="$app_home/layouts/yng-main.json"
+    mod_name=""
     if [ ! -f "$main_layout" ]; then
         step skipped "Spaces sidebar: $main_layout not found (open the Herdr app once so it writes its home, then run again)"
+    elif grep -Eq '"mod"[[:space:]]*:[[:space:]]*"spaces"' "$main_layout"; then
+        mod_name=yng-spaces
+        how="its sidebar on yng-spaces"
+        # awk, not sed, and each line's own ending put back: GNU sed on
+        # Git Bash reads in text mode and drops every CR, which would
+        # rewrite the app's file as well as the one reference. Same
+        # idiom as set_config_value above.
+        layout_new=$(awk -v BINMODE=3 '
+            { cr = sub(/\r$/, "") ? "\r" : "" }
+            { gsub(/"mod"[ \t]*:[ \t]*"spaces"/, "\"mod\": \"yng-spaces\""); print $0 cr }
+        ' "$main_layout"; echo .)
     else
-        mkdir -p "$mod_dir"
-        cp "$shipped/main.js" "$shipped/mod.json" "$mod_dir/"
-        step copied "yng-spaces mod -> $mod_dir/"
-        # The layout is the app's own, with one reference changed, so it
-        # carries whatever blocks this version of Herdr ships.
-        if ! grep -Eq '"mod"[[:space:]]*:[[:space:]]*"spaces"' "$main_layout"; then
-            step warning "Spaces sidebar: no spaces block in $main_layout; wrote no layout (the mod is installed; point a layout's sidebar at yng-spaces by hand)"
+        # The sheet shape spans lines ("mod" on one, "props" and "part" on
+        # the next ones), so the file is read whole, CRs and all, and only
+        # the "sheet-side" inside the one matching span is changed. awk
+        # exits 1 when there is no such span. The file's last line ending,
+        # or its absence, is kept, so both installers write the same bytes.
+        last_nl=1; [ -n "$(tail -c 1 "$main_layout")" ] && last_nl=0
+        if layout_new=$(awk -v BINMODE=3 -v last_nl="$last_nl" '
+            { s = s (NR > 1 ? "\n" : "") $0 }
+            END {
+                sp = "[[:space:]]*"
+                if (!match(s, "\"mod\"" sp ":" sp "\"sheet-side\"" sp "," sp "\"props\"" sp ":" sp "[{]" sp "\"part\"" sp ":" sp "\"spaces\"")) exit 1
+                span = substr(s, RSTART, RLENGTH)
+                sub(/"sheet-side"/, "\"yng-sheet-side\"", span)
+                printf "%s%s", substr(s, 1, RSTART - 1) span substr(s, RSTART + RLENGTH), (last_nl ? "\n" : "")
+            }
+        ' "$main_layout" && echo .); then
+            mod_name=yng-sheet-side
+            how="its Spaces block on yng-sheet-side, the rest of its sidebar on Herdr's sheet-side"
         else
-            # awk, not sed, and each line's own ending put back: GNU sed on
-            # Git Bash reads in text mode and drops every CR, which would
-            # rewrite the app's file as well as the one reference. Same
-            # idiom as set_config_value above.
-            awk -v BINMODE=3 '
-                { cr = sub(/\r$/, "") ? "\r" : "" }
-                { gsub(/"mod"[ \t]*:[ \t]*"spaces"/, "\"mod\": \"yng-spaces\""); print $0 cr }
-            ' "$main_layout" > "$our_layout"
-            step wrote "$our_layout (Herdr's main layout, its sidebar on yng-spaces)"
-            # Ask a running window to show it. Only a window can be
-            # switched, and herdr-app answers the console it was started
-            # from, not a script: its reply cannot be read here (captured,
-            # it exits 0 having printed nothing, or panics on the closed
-            # pipe), so this is sent and not checked, and the note below
-            # says the one command that always works.
-            "$herdr_app" do layout.switch '{"name":"yng-main"}' >/dev/null 2>&1 || true
-            step note "to show it, with the Herdr app open: herdr-app do layout.switch '{\"name\":\"yng-main\"}' (Ctrl-Shift-L cycles layouts)"
+            step warning "Spaces sidebar: no Spaces block this install knows in $main_layout (neither a spaces mod nor sheet-side's spaces part); wrote nothing, the sidebar stays as Herdr ships it"
         fi
+    fi
+    if [ -n "$mod_name" ]; then
+        mod_dir="$app_home/mods/$mod_name"
+        shipped="$playbook/templates/herdr/$mod_name"
+        mkdir -p "$mod_dir"
+        cp "$shipped"/* "$mod_dir/"
+        step copied "$mod_name mod -> $mod_dir/"
+        # The trailing "." kept the command substitution from eating the
+        # file's last newline; it goes here, and nothing else changes.
+        printf '%s' "${layout_new%.}" > "$our_layout"
+        step wrote "$our_layout (Herdr's main layout, $how)"
+        # Ask a running window to show it. Only a window can be switched,
+        # and herdr-app answers the console it was started from, not a
+        # script: its reply cannot be read here (captured, it exits 0
+        # having printed nothing, or panics on the closed pipe), so this is
+        # sent and not checked, and the note below says the one command
+        # that always works.
+        "$herdr_app" do layout.switch '{"name":"yng-main"}' >/dev/null 2>&1 || true
+        step note "to show it, with the Herdr app open: herdr-app do layout.switch '{\"name\":\"yng-main\"}' (Ctrl-Shift-L cycles layouts)"
         # Herdr never updates a clone, so the mod stays on the version it was
-        # taken from. Say so when the app has moved on.
+        # taken from: the one just installed, whichever shape it was for. Say
+        # so when the app has moved on.
         base=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$shipped/mod.json" | head -1)
         app_version=$("$herdr_app" --version 2>/dev/null | head -1 | awk '{print $NF}')
         if [ -n "$base" ] && [ -n "$app_version" ] && [ "$base" != "$app_version" ]; then
-            step note "Spaces sidebar: built from Herdr $base, you run $app_version; it keeps working, but anything Herdr changed in its own Spaces sidebar since $base is not in it"
+            step note "Spaces sidebar: $mod_name built from Herdr $base, you run $app_version; it keeps working, but anything Herdr changed in its own Spaces sidebar since $base is not in it"
         fi
     fi
 fi

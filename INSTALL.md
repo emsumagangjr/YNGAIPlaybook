@@ -575,6 +575,13 @@ clone until you have checked the new one:
     `project` installs a mod and a layout into the Herdr app's own
     home (`HERDR_APP_HOME`, else `~/.config/herdr-app`), per user and
     not per project, so every project you open in the app is grouped.
+    The install looks at how the app's own `layouts/main.json` draws
+    its Spaces list, every time it runs: a block of Herdr's `spaces`
+    mod (the app up to 0.1.18) gets the `yng-spaces` mod; the sheet
+    layout (the app from 0.1.20), whose sidebar is one `sheet-side`
+    mod in parts, gets `yng-sheet-side`, with only its Spaces block
+    pointed there and the sheet look kept. A `main.json` of any other
+    shape is a `warning` naming the file, and nothing is written.
     On an install with no `spaces-view:` yet, `yngorch` asks when it
     finds the Herdr app, and **Enter declines**, because it writes
     outside this project and changes what you are looking at;
