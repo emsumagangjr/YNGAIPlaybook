@@ -5,7 +5,7 @@
 
 ## Purpose
 
-This guide documents a Git workspace and integration pattern for
+This guide documents a Git worktree and integration pattern for
 **agentic software development**, particularly when an Epic contains
 multiple slices that can be implemented concurrently by multiple AI
 coding agents.
@@ -157,7 +157,7 @@ Epic Branch
 
 ### Main is protected
 
-The `main` branch is not a development workspace.
+The `main` branch is not where features are developed.
 
 > **`main` can only receive feature changes by merging a completed Epic
 > branch.**
@@ -305,7 +305,7 @@ This provides:
 -   less branch switching and stashing;
 -   shared Git history without multiple full clones;
 -   clear slice/agent ownership;
--   easy creation and cleanup of temporary workspaces;
+-   easy creation and cleanup of temporary worktrees;
 -   parallel builds and tests when runtime resources are also isolated.
 
 ------------------------------------------------------------------------
@@ -678,8 +678,8 @@ myproject/
 └── epic100-authentication/
 ```
 
-The Epic worktree is the integration workspace for all slices belonging
-to the Epic.
+The Epic worktree is where all slices belonging to the Epic are
+integrated.
 
 ------------------------------------------------------------------------
 
@@ -910,7 +910,7 @@ MAIN
 ### Rules
 
 1.  Agents never implement features directly on `main`.
-2.  Developers do not use `main` as a feature-development workspace.
+2.  Developers do not develop features on `main`.
 3.  Every body of feature work belongs to an Epic. Work that belongs to
     no Epic follows *Standalone Fixes*.
 4.  Every Epic receives an Epic branch derived from `main`.
@@ -1306,7 +1306,7 @@ For example, Agent A and Agent B may independently modify:
 settings.py
 ```
 
-Their workspaces remain isolated while they develop.
+Their worktrees remain isolated while they develop.
 
 However, merging both slice branches into the Epic may produce a Git
 conflict.
@@ -1314,7 +1314,7 @@ conflict.
 Worktrees solve:
 
 ``` text
-workspace collision
+worktree collision
 ```
 
 They do not automatically solve:
@@ -1386,7 +1386,7 @@ Example:
 ```
 
 This is useful for both developers and agent orchestrators because it
-provides a view of active local workspaces and branch ownership.
+provides a view of active local worktrees and branch ownership.
 
 ------------------------------------------------------------------------
 
@@ -1505,7 +1505,7 @@ it as the **YNG Orchestrator** skill (`/yngorchestrator`), with the
 
 ``` text
 skills/yngorchestrator/SKILL.md     the orchestrator: role, run log and lock, steps
-skills/yngorchestrator/locate.md    find the root; check the issue and tell its kind; continue; run here or launch
+skills/yngorchestrator/locate.md    find the root; check the issue and tell its kind; continue; board; run here or launch
 skills/yngorchestrator/launch.md    open the run's own instance: Herdr app space, herdr workspace or terminal window
 skills/yngorchestrator/worktree.md  find or create the issue's branch and worktree
 skills/yngorchestrator/scoped.md    run one slice or standalone issue to its hand-back
@@ -1513,8 +1513,8 @@ skills/yngorchestrator/plan.md      cut the Epic into slices; create issues
 skills/yngorchestrator/dispatch.md  Gate 1 check, worktree, launch a worker
 skills/yngorchestrator/track.md     act on reports; close merged slices
 skills/yngorchestrator/merge.md     apply the project's merge rule to a PR
-skills/yngorchestrator/board.md     write the run board at every run-log event: gather, rank, render, open
-skills/yngorchestrator/web/template.html  one run log's run board: its markup and style
+skills/yngorchestrator/board.md     write the run board after every batch of run-log events: gather, rank, render, open
+skills/yngorchestrator/web/template.html  one issue's run board, of any of the three kinds: its markup and style
 skills/yngorchestrator/report.md    the completion report every worker ends with, and the interim reports it sends while it works
 skills/yngorchestrator/providers/README.md  the operations every provider implements; adding a provider
 skills/yngorchestrator/providers/<provider>.md  one provider's commands: github.md, gitlab.md, bitbucket.md
@@ -1578,7 +1578,8 @@ myproject/
 │   ├── README.md                # the folder explained, written by yngorch
 │   ├── yngorchestratorconfig.yml # provider, issues repo, auto-promote, merge rules
 │   ├── yngorchestratorconfig.yml.bak # the config before a reinstall added to it
-│   ├── yngboard-100.html        # Epic #100's run board, rewritten at every run-log event
+│   ├── yngboard-100.html        # Epic #100's run board, rewritten after every batch of run-log events
+│   ├── yngboard-101.html        # slice #101's own board, written by a run on that slice
 │   └── yngorchestratorruns/
 │       ├── 100.md               # run log for Epic #100
 │       └── 100.lock             # held while a run on Epic #100 writes
@@ -1807,9 +1808,11 @@ every worktree, and `.shared/.claude/` into the root's own `.claude/`,
 through `yngshared`, sets up the workflow states in the issues repo
 (*setup states*) when the provider's tool check passes, and puts two
 commands in your `~/.local/bin`: `yngv`, the file viewer, and
-`yngboard`, which opens this worktree's run board with it (*Run board*
-below). On Windows it also adds that folder to your user PATH; on
-macOS/Linux it prints the line to add when it is missing, and
+`yngboard`, which opens this worktree's run board with it — the board
+already on disk, since `yngboard` cannot refresh one and
+`/yngorchestrator board` is what does (*Run board* below). On Windows
+it also adds that folder to your user PATH; on macOS/Linux it prints
+the line to add when it is missing, and
 `-BinDir <path>` / `--bin-dir <path>` sends both somewhere else.
 Then set `auto-promote:` and your merge rules in
 `.yngaiplaybook/yngorchestratorconfig.yml`.
@@ -1949,9 +1952,12 @@ issue's worktree (`epic/<n>-`, `fix/<n>-` or `slice/<n>-`) it resumes
 that issue's run there, from the run log's last line; from the root or
 `main/` it lists the active runs (open issues with a run log), one line
 each with number, running or idle, kind, title and last log line,
-running first, and goes straight to the only one. It checks that the
-issue belongs to the issues repo (`origin`'s repository unless the
-config names another) and tells its kind: an Epic
+running first, and goes straight to the only one.
+`/yngorchestrator board`, or `board <n>`, asks for a board instead of
+a run: it gathers one fresh, writes it, opens it and ends there,
+starting nothing (*Run board* below). Otherwise the run goes on. It
+checks that the issue belongs to the issues repo (`origin`'s
+repository unless the config names another) and tells its kind: an Epic
 (marked as one, by *mark epic*, or with children), a slice (it has a
 parent issue), or
 a standalone issue (neither). A closed issue is shown with its branch
@@ -2005,14 +2011,15 @@ A slice or standalone run checks Gate 1 before it creates any branch.
 Run it again on an issue at `workflow:in-review` and it resumes from
 the pull request. Each run ends with one list of everything waiting on
 you: pull requests to merge, issues handed back, slices waiting for
-promotion. As it goes, it also writes a **run board**, rewritten at
-every run-log event, showing every slice and where each one has got to
-(*Run board* below); type `yngboard` in any worktree to open it. The
-board is an addition to that printed list, never a replacement, and the
-list comes first and whole, since it is what reaches you over Remote
-Control, where a `file://` path is no use to you. The board is also
-run-only: nothing watches the provider and nothing refreshes it between
-runs.
+promotion. As it goes, it also writes a **run board**, rewritten after
+every batch of run-log events, showing every slice and where each one
+has got to (*Run board* below); type `yngboard` in any worktree to
+open the board on disk, or `/yngorchestrator board` to gather a fresh
+one and open it. The board is an addition to that printed list, never
+a replacement, and the list comes first and whole, since it is what
+reaches you over Remote Control, where a `file://` path is no use to
+you. Nothing refreshes a board by itself: no hook, no watcher, no
+scheduled refresh, no daemon.
 
 After a slice or standalone merge, the run's own instance still sits
 in the worktree it would remove, and stays open, so the run does not
@@ -2030,36 +2037,83 @@ before.
 ### Run board
 
 A run writes a **run board** as it goes: one self-contained HTML file
-for one run log, in `.yngaiplaybook/`, showing every slice of the Epic,
-where each one is, and what each needs from you. It opens from
-`file://` with no server, no network and no installed runtime.
+for one issue, in `.yngaiplaybook/`, showing where the work has got to
+and what it needs from you. It opens from `file://` with no server, no
+network and no installed runtime.
 
 | File | What it is |
 |------|------------|
-| `.yngaiplaybook/yngboard-<n>.html` | one run log's board, `<n>` being that log's number: an Epic's number, or a standalone issue's own |
+| `.yngaiplaybook/yngboard-<issue>.html` | one issue's board, `<issue>` being the issue the board is **about**: an Epic, a slice, or a standalone issue |
 
-A slice run writes its Epic's board, as it writes its Epic's log, and
-never a board of its own. A board is overwritten whole, with no history
-kept, because the run log is the history. A write also deletes what
-1.15.0 left for the same log, `ynghandback.html` and
-`ynghandback-<n>.html`: a file nothing updates is worse than one that
-is either current or absent.
+There are **three kinds**, all of them run boards, each named for the
+issue it is about:
 
-**Written at every run-log event.** Appending a line to the run log
-rewrites that log's board afterwards, so the board says where
-everything has got to as of the line just appended — a slice
-dispatched, a worker's interim report, a completion report, a merge, a
-slice closed. A run that stops with a reason before its first logged
-event writes no board, and one that has already written a board leaves
-it as it is, true as of its own timestamp.
+| The board | Is about | Its table |
+|-----------|----------|-----------|
+| an **Epic board**, `yngboard-<epic>.html` | the Epic | the Epic's row first, then one row per slice |
+| a **slice board**, `yngboard-<slice>.html` | that one slice | that slice's one row, opened out, with its interim reports in full |
+| a **standalone board**, `yngboard-<n>.html` | the issue itself | that issue's one row |
 
-**Run-only.** Nothing watches the provider and nothing refreshes a
-board between runs: no hook, no watcher, no scheduled refresh, no
-daemon. A board is current as of the last event of the last run, which
-is what its timestamp says. A label you apply, a check that goes red
-and a pull request someone else merges reach the board at the next run
-that reads the provider, never before. Between runs nothing moves,
-because a run is the only thing that moves a slice.
+Who writes which:
+
+| The writer | Writes |
+|------------|--------|
+| an Epic run (the dispatcher) | the Epic's board only |
+| a run on a slice | its own board **and** the Epic's |
+| a run on a standalone issue | its own board |
+| `/yngorchestrator board` | the one board you asked for |
+
+An Epic run writes no slice board. It appends a line per slice event,
+interim reports included, and writing each slice's board as well would
+mean five writes an event with four live workers, each rebuilding a
+payload nobody is looking at: a slice board is read by someone sitting
+in that slice's worktree, and the dispatcher's instance is not. A run
+on a slice writes both, because it appends its lines to the Epic's log
+and the write rule covers the log it wrote to; both writes are reads
+it has already made, one gather and two renders.
+
+A **slice board is redundant beside its Epic's, and deliberately so.**
+A person working one slice has the Epic's other eight rows in the way,
+and the thing they want — that slice's interim reports in full, newest
+first, each with the instant and the step the worker wrote — is what
+an Epic's board can only summarise, a row there carrying the latest
+report and no more. It is not a second kind of page: the same template
+renders it with the slice as the board's own issue and no slice table,
+exactly as a standalone issue's board is already rendered. It carries
+one link up to the Epic's board, and its run log is the Epic's log —
+a slice has no log of its own — filtered to the lines naming that
+slice, with one line above the log saying so.
+
+A board is overwritten whole, with no history kept, because the run
+log is the history. A write also deletes what 1.15.0 left for the same
+issue, `ynghandback.html` and `ynghandback-<issue>.html`: a file
+nothing updates is worse than one that is either current or absent.
+
+**Written after every batch of run-log events.** Appending one or more
+lines to the run log rewrites that log's board once, after the last
+line of the batch, so the board says where everything has got to as of
+the lines just appended — a slice dispatched, a worker's interim
+report, a completion report, a merge, a slice closed. A batch is the
+lines a step appends before it does anything else: draining four
+interim reports at once costs one write rather than four, and the
+board after the batch is the same either way. A run that stops with a
+reason before its first logged event writes no board, and one that has
+already written a board leaves it as it is, true as of its own
+timestamp.
+
+**No automatic refresh.** Nothing watches the provider and nothing
+refreshes a board by itself: no hook, no watcher, no scheduled
+refresh, no daemon. A board is current as of the last event of the
+last run, which is what its timestamp says. A label you apply, a check
+that goes red and a pull request someone else merges reach the board
+when something next reads the provider, never before.
+
+What reads the provider is a run, or you asking:
+`/yngorchestrator board` gathers a board fresh and opens it (*The
+command*, below). A person typing a command is not a watcher, so this
+takes nothing from the rule — between runs nothing moves by itself,
+because a run is the only thing that moves a slice, and a board you
+ask for is how you see that.
 
 **An addition, never a replacement.** Every run still ends by telling
 you what is waiting on you, and that printed list stays first and stays
@@ -2068,9 +2122,10 @@ Claude app, where a `file://` path is no use to you. The run adds one
 line naming the board's path.
 
 The board's body is **one table**, one row per slice, with the board's
-own issue first — the Epic on an Epic's board, the issue itself on a
-standalone's — so the `epic-to-main` pull request has a row, and a
-standalone issue's board is that one row:
+own issue first — the Epic on an Epic's board, that slice on a
+slice's, the issue itself on a standalone's — so the `epic-to-main`
+pull request has a row, and a slice's board and a standalone issue's
+board are each that one row:
 
 | Column | What it holds |
 |--------|---------------|
@@ -2103,7 +2158,9 @@ says *nothing reported yet* beside the dispatch instant and nothing
 more: no progress bar, no percentage, no phase, no spinner, and no
 guess at where the worker has got to between two reports. A slice whose
 worker has finished shows what it reported instead, with the instant
-and its summary. The dependency edges are the **Blocks** column; the
+and its summary. That slice's own board shows the same reports in
+full, newest first, rather than the latest alone, which is the reason
+it exists. The dependency edges are the **Blocks** column; the
 run log and the worktrees sit in a *run detail* section, closed when
 the board opens, and the spec folder is a link.
 
@@ -2118,13 +2175,14 @@ attention is `conflict`, and the report is shown beside the label as a
 dated note.
 
 One top-level key in `.yngaiplaybook/yngorchestratorconfig.yml`,
-beside `launcher:` and `remote-control:`, says what each run does:
+beside `launcher:` and `remote-control:`, says what each run does
+without being asked:
 
 | `run-board:` | What a run does |
 |--------------|-----------------|
-| `write` | writes the board at every event and opens nothing. The default: an absent key, an empty value or any other value means `write`, and never stops a run |
+| `write` | writes the board after every batch of events and opens nothing. The default: an absent key, an empty value or any other value means `write`, and never stops a run |
 | `open` | writes the same board, and opens it in your default browser once, at that run's first write |
-| `no` | writes no board at all |
+| `no` | writes no board of its own at all; `/yngorchestrator board` still writes and opens one whenever you ask |
 
 The default is `write`, where 1.15.0's was `open`: a board is written
 from the start of a run now rather than at its end, so `open` would
@@ -2136,6 +2194,12 @@ set both, and `run-board:` wins. `yngorch` adds `run-board:` at its
 default only when your config carries neither key, and never changes a
 value you set.
 
+The setting governs a **run**, and `/yngorchestrator board` ignores
+it, `no` included: a command you typed by name is you asking, so it
+writes the board and opens it whatever the key says. `run-board: no`
+therefore means *no board unless I ask for one*, which is a usable
+setting rather than a dead one.
+
 A board is built from the live provider reads the run has already made,
 and from all of them or none: when one fails — a rate limit, an expired
 login, an outage — the board on disk is left exactly as it is, and the
@@ -2144,33 +2208,80 @@ never replaced by a freshly dated one that is wrong where you cannot
 see it. A failed write stops nothing either: a board is a rendering,
 and the run log is the record.
 
-To open a board, type `yngboard`, which the installer puts on your PATH
-beside `yngv`:
+To open the board already on disk, type `yngboard`, which the
+installer puts on your PATH beside `yngv`:
 
 ``` text
 yngboard
 ```
 
 It takes no argument, `-h` / `--help` aside, which prints its own
-header. In a worktree whose branch names an issue
-(`epic/<n>-`, `slice/<n>-` or `fix/<n>-`) it opens that log's board — a
-slice's board is its Epic's — and at the project root, or on `main`, it
-opens the most recently written one. With no board written for that
-log, it says so in one line and names the run that would write one. It
-opens a file and nothing else: no provider call, no gather, no ranking,
-no regeneration, no write. It hands the board to `yngv`, so a board
-opens the same way whoever opened it, and `YNGV_HTML_BROWSER=no` makes
-it name the board's path and open nothing. `yngv` opens a board by path
-too:
+header. In a worktree whose branch names an issue (`epic/<n>-`,
+`slice/<n>-` or `fix/<n>-`) it opens **that issue's own** board — in a
+slice worktree, that slice's board, never its Epic's — and at the
+project root, or on `main`, it opens the most recently written one.
+With no board written for that issue, it says so in one line, names
+`/yngorchestrator board`, and opens nothing: a branch that names an
+issue never falls back to another issue's board, a board of the wrong
+issue being worse than no board.
+
+**What `yngboard` cannot do is refresh one.** It opens a file and
+nothing else: no provider call, no gather, no ranking, no
+regeneration, no write, so the board it opens is as old as the
+timestamp on the page. The command that refreshes one is
+`/yngorchestrator board`, below. `yngboard` hands the board to `yngv`,
+so a board opens the same way whoever opened it, and
+`YNGV_HTML_BROWSER=no` makes it name the board's path and open
+nothing. `yngv` opens a board by path too:
 
 ``` text
-yngv <root>/.yngaiplaybook/yngboard-<n>.html
+yngv <root>/.yngaiplaybook/yngboard-<issue>.html
 ```
 
-Nothing outside a run regenerates a board or calls the provider, and
-`yngorch` gains no command, flag or subcommand for it: a board too old
-to trust is refreshed by starting a run, the only context that already
-holds the data.
+**The command.** `/yngorchestrator board`, in Claude Code, gathers a
+board fresh, writes it and opens it:
+
+``` text
+/yngorchestrator board          the board for the worktree you are in
+/yngorchestrator board 182      that issue's board, from any worktree
+```
+
+With no number, the worktree you are standing in decides, by its
+branch: `epic/<n>-` takes the Epic's board, `slice/<n>-` takes **that
+slice's own**, `fix/<n>-` the standalone's. At the project root, or on
+`main`, no issue is named and none is guessed: the command asks you
+for one. With a number it is that issue's board, from whatever
+worktree you are in. A closed issue's board renders as a record:
+refusing one would make the command useless for everything already
+delivered.
+
+It is the opening of a run and no more — find the project, read the
+issue, settle its kind, write the board — and then it ends. It starts
+no instance, takes no lock, appends no run-log line, changes no issue,
+and creates no branch or worktree. An issue no run has logged yet
+still gets a board, which is the command's best case: the provider has
+the slices, their labels, their pull requests and their `Depends on:`
+lines, and the board says in one line that no run has been logged. It
+names in one line which board it opened and which issue that board is
+about, since from a slice worktree a slice board and its Epic's are
+otherwise hard to tell apart:
+
+``` text
+Slice board for #182 — <root>/.yngaiplaybook/yngboard-182.html
+```
+
+Where a run holds that log's lock, the command writes nothing: one
+writer stays one writer, and the board under a running dispatcher is
+seconds old. It opens the board on disk and says a run is working on
+this log; where no board is on disk yet, it says that and opens
+nothing. A slice board is never held back this way — the lock names
+its Epic's log, the slice's board is its own file, and the dispatcher
+holding that lock writes no slice board at all.
+
+`yngorch` gains no command, flag or subcommand for a board: the
+refreshing command is the agent's, in Claude Code, the only context
+that already holds the data. Where Claude Code cannot be reached, a
+whole run writes a board on its way past.
 
 ------------------------------------------------------------------------
 
@@ -2193,8 +2304,8 @@ And the controlled integration path is:
 
 > **Agent → Slice Branch → Epic Branch → Main**
 
-`main` is protected and does not serve as a feature-development
-workspace. Feature changes reach `main` only through a completed,
+`main` is protected and is not where features are developed. Feature
+changes reach `main` only through a completed,
 reviewed, tested, and validated Epic branch (work with no Epic follows
 the standalone-fix path).
 
