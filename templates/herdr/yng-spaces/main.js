@@ -12,7 +12,8 @@
 //                  main checkout or not; a space in no repo stays a plain row.
 //   bareRoot()     a space sitting at a project root, which git calls no repo,
 //                  is keyed to the same project as the worktrees it owns.
-//   projectHead()  draws the header, and folds its project away when clicked.
+//   projectHead()  draws the header -- the project's mark and its name -- and
+//                  folds its project away when clicked.
 //   headed()       puts the headers in and keeps the active-space scroll right.
 //
 // Everything else is Herdr's and unchanged: stable colored avatars, machine
@@ -372,8 +373,13 @@ export default class Spaces extends View {
       // A project showing only its own root has nothing to gather: it is one
       // row, and a header above it would just say the name twice.
       if (kids.length === 1 && kids[0].g.root) { out.push({ ...kids[0], tree: null }); continue; }
-      // The project's own root sits first, then the worktrees in their order.
-      kids.sort((a, b) => (b.g.root ? 1 : 0) - (a.g.root ? 1 : 0));
+      // The project's own root sits first, then the worktrees in their order --
+      // but only while the project is still being gathered. Once its spaces sit
+      // in one block the order is yours: sorting every pass would write the
+      // root back to the top (ordered() pushes this order to Herdr), and a
+      // drag inside a group of root-plus-one could never land.
+      const settled = kids.every((k, n) => k.i === kids[0].i + n);
+      if (!settled) kids.sort((a, b) => (b.g.root ? 1 : 0) - (a.g.root ? 1 : 0));
       kids.forEach((k, n) => out.push({ ...k, tree: n === kids.length - 1 ? "└─" : "├─", project: r.g.name }));
     }
     // Simulate the batch so later indexes include earlier moves. An attempted
@@ -410,17 +416,24 @@ export default class Spaces extends View {
   // A project's name above its spaces. It opens nothing: the project is the
   // spaces under it and has no terminal of its own. Clicking folds it away, and
   // the count then says how many spaces are waiting under it.
-  projectHead(name, key, folded, count, t) {
+  // `lead`: the first space under the project. Its avatar moves up to the
+  // header, so a project reads like the top-level row it replaced -- the same
+  // 18px mark, the name at the sidebar's own size -- while the spaces below it
+  // wear branch icons instead.
+  projectHead(name, key, folded, count, lead, t) {
+    const color = (shared("space.colors") ?? {})[lead?.id] ?? "ansi6";
+    const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
     return h_flex().id(`project-${key.replace(/[^A-Za-z0-9]+/g, "-")}`)
-      .h(26).flex_none().px(8).gap(6).items_center().rounded(6)
-      .text_size(11).text_color(t.dim)
-      .cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground))
+      .h(30).flex_none().px(8).gap(9).items_center().rounded(6)
+      .text_color(t.foreground)
+      .cursor_pointer().hover(s => s.bg(t.hover))
       .tooltip(folded ? `Show ${name}` : `Fold ${name} away`)
       .on_click((_e, cx) => {
         folded ? this.shut.delete(key) : this.shut.add(key);
         localStorage.setItem("projects.folded", JSON.stringify([...this.shut]));
         cx.notify();
       })
+      .child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(name)))
       .child(div().flex_1().min_w(0).truncate().child(name))
       .when(folded, el => el.child(div().flex_none().child(String(count))))
       .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none());
@@ -437,7 +450,10 @@ export default class Spaces extends View {
       const key = r.project ? r.g.repo : null;
       const folded = !collapsed && key !== null && this.shut.has(key);
       if (r.head && !collapsed) {
-        items.push(this.projectHead(r.head, key, folded, rows.filter(k => k.g?.repo === key).length, t));
+        // The mark belongs to the project's own root, not to whichever space
+        // happens to lead: reordering the group shouldn't recolour its header.
+        const lead = rows.find(k => k.g?.repo === key && k.g.root) ?? r;
+        items.push(this.projectHead(r.head, key, folded, rows.filter(k => k.g?.repo === key).length, lead.w, t));
       }
       // A folded project still shows the space you are in: hiding that one would
       // leave the window working somewhere the list doesn't admit to.
