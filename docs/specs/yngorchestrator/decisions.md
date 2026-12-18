@@ -270,3 +270,24 @@ Dated log of options refused, one line of why each.
   the person's once written, and another project's install may have
   put them there; the value only stops the reinstall, and going back
   is one documented command.
+- **2026-12-18** Refused: deriving `yng-main` from the Herdr app's own
+  `layouts/main.json` on each release and re-deriving it when the
+  installed version moves. The rule R63 writes down — take the app's
+  layout and change its one `"mod": "spaces"` reference — matches
+  nothing in Herdr 0.1.21, where the sidebar is
+  `{"mod": "sheet-side", "props": {"part": "spaces"}}` and the
+  standalone `spaces` and `agents` mods are superseded. A fresh
+  install on a current Herdr therefore finds nothing to rewrite and
+  writes a layout that groups nothing, silently. Re-deriving buys one
+  release and breaks on the next: the vendor's layout is a file they
+  rewrite on every start, not an interface. The install instead
+  detects that the rule no longer matches and **fails loudly**, and
+  grouping is asked of Herdr itself rather than cloned.
+- **2026-12-18** `spaces-view: project` was only ever working on this
+  machine because `yng-main.json` is written once and never touched
+  again: it is frozen at 0.1.18 while the app has moved three
+  releases. The freeze that keeps a person's layout theirs is the same
+  freeze that strands them on a layout predating whatever the app
+  has since fixed. Recorded here because a future reader finding a
+  loud failure where a feature used to be will otherwise repair it by
+  re-deriving, and walk straight back into this.
