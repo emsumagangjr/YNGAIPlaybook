@@ -1,0 +1,67 @@
+# YNG Resume: Decisions
+
+Dated log of options refused, one line of why each.
+
+- **2026-12-18** Refused: re-dispatching a lost run from durable state
+  instead of resuming its session (emsumagangjr/YNGAIPlaybook#198).
+  Re-issuing `/yngorchestrator <n>` would depend on nothing but the
+  spec, the board, the branch and the PR, and so on no on-disk layout
+  Claude Code could change; resuming the conversation was chosen
+  instead, to keep the agent's in-flight reasoning.
+- **2026-12-18** Refused: scoping recovery to this playbook's runs. Of
+  the ten sessions lost to the holder's death on 2026-12-17, none were
+  playbook runs: they were hand-started agents in four unrelated
+  repositories. A playbook-only tool would have recovered none of
+  them, and the same tool would have been rebuilt machine-wide later.
+- **2026-12-18** Refused: choosing the session automatically, by
+  recency (`claude -c`) or by size. The newest session in a worktree
+  in daily use is routinely a stub: in `epic177-yngboardcommand` it is
+  2.8 KB of `/clear` against a 1.6 MB session five days older. Resuming
+  the wrong conversation into a repository mid-slice is worse than
+  resuming none, so every relaunch is proposed and confirmed.
+- **2026-12-18** Refused: offering every shell with no agent in it. All
+  25 local terminals qualified after the reboot, including the ones
+  meant to be shells; a confirm step with that much noise becomes
+  something to click through. Only folders holding substantive
+  sessions are offered, and a folder with no session history has
+  nothing to resume by definition.
+- **2026-12-18** Refused: re-enabling Remote Control on a resumed run.
+  It makes a session reachable from outside the machine, nothing on
+  disk records which runs had it, and a tool that guesses it on for
+  ten sessions at once is not a default worth shipping. An explicit
+  flag keeps it one keystroke away.
+- **2026-12-18** Refused: recovering without being asked, on app start
+  or on first `yngboard`. Relaunching several agents that will then act
+  on repositories is a person's decision, and the moment it would fire
+  is the moment they are still logging in — the two-gate rule applies
+  to a machine coming back as much as to an Epic starting.
+- **2026-12-18** Refused: minting a session id at launch
+  (`--session-id <uuid>`) and recording it with the run. Adopted
+  first, on the grounds that it makes recovery exact and depends only
+  on a documented flag, then dropped: once every space is proposed and
+  confirmed, minting buys exactness for playbook runs alone, at the
+  price of a second path through recovery and a change to the
+  orchestrator's launch. Additive later if proposing proves tiresome
+  for orchestrator runs.
+- **2026-12-18** Refused: `pwsh -NoExit -Command "claude --continue"`
+  as a pane's program, so that a restart resumes the conversation. A
+  lost terminal's original command is never run again — recovery uses
+  the program's OSC 7577 resume command if it has one, and a shell if
+  it does not — so this survives an app restart and buys nothing
+  across a reboot, which is the case that costs the sessions.
+- **2026-12-18** Refused: adopting a fresh terminal into the space
+  (`hc run --keep --label herdr.space=… --label herdr.tab=…`). The
+  pane survives the holder's death in the right space and the right
+  folder; adopting would leave the space holding two terminals where
+  one was wanted. `hc send` types the resume into the pane that is
+  already there.
+- **2026-12-18** Refused: recovering terminals on other machines. `hc`
+  can reach them, and a second machine's holder can die the same way,
+  but a tool that relaunches agents onto a repository nobody is
+  watching is not what a person reaches for while their own machine is
+  coming back.
+- **2026-12-18** Refused: treating a clean shutdown as the fix.
+  Stopping the holder before a planned restart makes the loss
+  deliberate — `expected drain, lost=0` in the core log, against the
+  `unexpected` case — but it restores no agents. Documented as hygiene
+  and said plainly not to be a fix, or it will be read as one.
