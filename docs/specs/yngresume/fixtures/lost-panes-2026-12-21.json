@@ -1,0 +1,1262 @@
+{
+  "schema": "yngresume/lost-panes/1",
+  "captured_at": "2026-12-20T22:56:23Z",
+  "captured_at_local": "2026-12-21T09:56:23+1100",
+  "captured_in": "one run of: hc ls --json, then hc get <address> --json for every terminal it listed",
+  "hc_version": "hc 0.1.23",
+  "recording_of": "the holder death of 2026-12-17 described under Purpose in docs/specs/yngresume/requirements.md",
+  "supports": [
+    "R3.3",
+    "R3.4",
+    "R3.5",
+    "R9.2",
+    "R12.1"
+  ],
+  "fields_kept": {
+    "from_hc_ls": [
+      "address",
+      "agent",
+      "cwd",
+      "state",
+      "turn",
+      "where"
+    ],
+    "from_hc_get": [
+      "address",
+      "argv",
+      "cwd",
+      "labels",
+      "state",
+      "status"
+    ]
+  },
+  "fields_dropped": {
+    "list": [
+      "title",
+      "foreground",
+      "pid",
+      "parent",
+      "identity",
+      "created_ms",
+      "finished_ms",
+      "status_ms",
+      "cols",
+      "rows",
+      "screen",
+      "template",
+      "name",
+      "keep",
+      "notify",
+      "rm",
+      "reported",
+      "die_with_parent",
+      "exit_code",
+      "signal",
+      "reason"
+    ],
+    "why": "title carries the subject line of a session, and foreground, pid and the timestamps are machine detail no requirement reads; nothing under ~/.claude/projects/ was opened at all"
+  },
+  "r3_3_rule": {
+    "as_written": "argv is a bare shell when it holds exactly one element whose file name, without its extension and folded for case, is one of pwsh, powershell, cmd, bash, zsh, sh, fish",
+    "shells": [
+      "pwsh",
+      "powershell",
+      "cmd",
+      "bash",
+      "zsh",
+      "sh",
+      "fish"
+    ],
+    "matched_in_this_capture": 0,
+    "note": "zero. Every pane on this machine carries a shim after the shell name, so the one-element test separates nothing here. What separates them is the payload after -Command: the prompt shim herdr-core installs on a replaced pane, against the command a live pane was created with. See the README beside this file."
+  },
+  "machines": [
+    {
+      "name": "machine-b",
+      "state": "connected"
+    }
+  ],
+  "hidden_finished": 0,
+  "counts": {
+    "terminals": 29,
+    "local": 26,
+    "remote": 3,
+    "local_lost": 25,
+    "local_live": 1
+  },
+  "terminals": [
+    {
+      "address": "t5t",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Users\\dev",
+        "state": "live",
+        "turn": 0,
+        "where": "~ / 1"
+      },
+      "get": {
+        "address": "t5t",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Users\\dev",
+        "labels": {
+          "herdr.seen": "0",
+          "herdr.space": "sp5c2c7c3bd7936e87cd77f011212f65b2",
+          "herdr.tab": "tbd3a007d607c589799913e54714f6d34c",
+          "where": "~ / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t5v",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-a",
+        "state": "live",
+        "turn": 0,
+        "where": "project-a / 1"
+      },
+      "get": {
+        "address": "t5v",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-a",
+        "labels": {
+          "herdr.space": "sp1fd94313003bd8017f59cc9119bcf984",
+          "herdr.tab": "tb75e8222249c89b7b2d053229ff20c987",
+          "where": "project-a / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t5y",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-b",
+        "state": "live",
+        "turn": 0,
+        "where": "project-b / 1"
+      },
+      "get": {
+        "address": "t5y",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-b",
+        "labels": {
+          "herdr.space": "spe93383617ead23b3c5bdd8a6cbcba8ec",
+          "herdr.tab": "tb65630b96cd308cf480c9235fd7667684",
+          "where": "project-b / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t5z",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-b",
+        "state": "live",
+        "turn": 0,
+        "where": "project-b / 2"
+      },
+      "get": {
+        "address": "t5z",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-b",
+        "labels": {
+          "herdr.space": "spe93383617ead23b3c5bdd8a6cbcba8ec",
+          "herdr.tab": "tbfccc1457e6cb9c84e093cc6787dae9ea",
+          "where": "project-b / 2"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t60",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-c",
+        "state": "live",
+        "turn": 0,
+        "where": "project-c / 1"
+      },
+      "get": {
+        "address": "t60",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-c",
+        "labels": {
+          "herdr.space": "sp866c5efd012e21e1c742da7bdddd0b4f",
+          "herdr.tab": "tb4a82cc8486dff01c43ba23c2e1a69991",
+          "where": "project-c / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t62",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-d",
+        "state": "live",
+        "turn": 0,
+        "where": "project-d / 1"
+      },
+      "get": {
+        "address": "t62",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-d",
+        "labels": {
+          "herdr.space": "spf4b977b9a49e61b6f1b3c33c1656dadd",
+          "herdr.tab": "tb6d314765eaef2fd35db4571b8c3d5414",
+          "where": "project-d / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t64",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-e",
+        "state": "live",
+        "turn": 0,
+        "where": "project-e / 1"
+      },
+      "get": {
+        "address": "t64",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-e",
+        "labels": {
+          "herdr.space": "spa98a1001c365cf8d0cbf59fdf992034a",
+          "herdr.tab": "tb402cbefc3c8ab304de446c0d98d7cf9a",
+          "where": "project-e / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t65",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-c",
+        "state": "live",
+        "turn": 0,
+        "where": "project-c / 2"
+      },
+      "get": {
+        "address": "t65",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-c",
+        "labels": {
+          "herdr.space": "sp866c5efd012e21e1c742da7bdddd0b4f",
+          "herdr.tab": "tbfd9290c995603ea9baa226b6a3847a18",
+          "where": "project-c / 2"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t66",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-f\\epic-01",
+        "state": "live",
+        "turn": 0,
+        "where": "epic-01 / 1"
+      },
+      "get": {
+        "address": "t66",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-f\\epic-01",
+        "labels": {
+          "herdr.space": "sp2613c67ffc42579011483022368f2aea",
+          "herdr.tab": "tba1142116d514e61973ef5382232e8eab",
+          "where": "epic-01 / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t67",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-g",
+        "state": "live",
+        "turn": 0,
+        "where": "project-g / 1"
+      },
+      "get": {
+        "address": "t67",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-g",
+        "labels": {
+          "herdr.space": "sp67aef7e909a98a43f2135aec446c14e4",
+          "herdr.tab": "tbf801c4554815ef1a0fc199b9715ba6a8",
+          "where": "project-g / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t68",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-b",
+        "state": "live",
+        "turn": 0,
+        "where": "project-b / 3"
+      },
+      "get": {
+        "address": "t68",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-b",
+        "labels": {
+          "herdr.space": "spe93383617ead23b3c5bdd8a6cbcba8ec",
+          "herdr.tab": "tb298f67ea9bdb568d7d78398e8bd07ae0",
+          "where": "project-b / 3"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t69",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-e",
+        "state": "live",
+        "turn": 0,
+        "where": "space-01 / 1"
+      },
+      "get": {
+        "address": "t69",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-e",
+        "labels": {
+          "herdr.space": "spc08a94eddacde553fa11c21938ba5c9f",
+          "herdr.tab": "tb114f17d741bf74d9a479be103383bbf0",
+          "where": "space-01 / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t6b",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-h\\main",
+        "state": "live",
+        "turn": 0,
+        "where": "main / 1"
+      },
+      "get": {
+        "address": "t6b",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-h\\main",
+        "labels": {
+          "herdr.space": "sp20dfd8aac917304c6269d9201c14678e",
+          "herdr.tab": "tb42f0c03f8a4f1ab09d71902b00978499",
+          "where": "main / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t6c",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-g\\main",
+        "state": "live",
+        "turn": 0,
+        "where": "main / 1"
+      },
+      "get": {
+        "address": "t6c",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-g\\main",
+        "labels": {
+          "herdr.space": "sp64afc2cf15bc6b451fdff5974ab72c87",
+          "herdr.tab": "tba3d4d0ec3ccb1223c5bda63544f532de",
+          "where": "main / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t6d",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-b\\main",
+        "state": "live",
+        "turn": 0,
+        "where": "main / 1"
+      },
+      "get": {
+        "address": "t6d",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-b\\main",
+        "labels": {
+          "herdr.space": "sp8f1adea35a2687be5f39e33d3d4feb61",
+          "herdr.tab": "tbb07f95e556b23e6dbbdfad00764d9a0d",
+          "where": "main / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t6g",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-b\\main",
+        "state": "live",
+        "turn": 0,
+        "where": "main / 2"
+      },
+      "get": {
+        "address": "t6g",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-b\\main",
+        "labels": {
+          "herdr.space": "sp8f1adea35a2687be5f39e33d3d4feb61",
+          "herdr.tab": "tbd73c499b319244c8954e42defafff608",
+          "where": "main / 2"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t6n",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-f\\fix-02",
+        "state": "live",
+        "turn": 0,
+        "where": "fix-02 / 1"
+      },
+      "get": {
+        "address": "t6n",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-f\\fix-02",
+        "labels": {
+          "herdr.space": "sp13c2919f43da6b18a40c12aa1a178230",
+          "herdr.tab": "tb4256b493cb9f916f40f5a630dc4b5256",
+          "where": "fix-02 / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t6q",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-e",
+        "state": "live",
+        "turn": 0,
+        "where": "space-01 / 2"
+      },
+      "get": {
+        "address": "t6q",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-e",
+        "labels": {
+          "herdr.seen": "0",
+          "herdr.space": "spc08a94eddacde553fa11c21938ba5c9f",
+          "herdr.tab": "tb26d6702beca4552cd1b6a78311bf2021",
+          "where": "space-01 / 2"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t6w",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-a",
+        "state": "live",
+        "turn": 0,
+        "where": "project-a / 1"
+      },
+      "get": {
+        "address": "t6w",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-a",
+        "labels": {
+          "herdr.seen": "0",
+          "herdr.space": "sp3648c18a4cc724577478788d76944fca",
+          "herdr.tab": "tba0a377a5323d94373e6d49cb347bee42",
+          "where": "project-a / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t6x",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-f",
+        "state": "live",
+        "turn": 0,
+        "where": "project-f / 1"
+      },
+      "get": {
+        "address": "t6x",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-f",
+        "labels": {
+          "herdr.seen": "0",
+          "herdr.space": "spf1591f99d4a42dd67fbbf8141efc998e",
+          "herdr.tab": "tbda0dccb2fba816f7ce038ad6c10e2220",
+          "where": "project-f / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t6y",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Users\\dev",
+        "state": "live",
+        "turn": 0,
+        "where": "~ / 2"
+      },
+      "get": {
+        "address": "t6y",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Users\\dev",
+        "labels": {
+          "herdr.seen": "0",
+          "herdr.space": "sp5c2c7c3bd7936e87cd77f011212f65b2",
+          "herdr.tab": "tb9b7d27693a8309b5fc9f378bad08e224",
+          "where": "~ / 2"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t70",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-e",
+        "state": "live",
+        "turn": 0,
+        "where": "space-01 / 2"
+      },
+      "get": {
+        "address": "t70",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-e",
+        "labels": {
+          "herdr.seen": "0",
+          "herdr.space": "spc08a94eddacde553fa11c21938ba5c9f",
+          "herdr.tab": "tb26d6702beca4552cd1b6a78311bf2021",
+          "where": "space-01 / 2"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t71",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-h",
+        "state": "live",
+        "turn": 0,
+        "where": "project-h / 1"
+      },
+      "get": {
+        "address": "t71",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-h",
+        "labels": {
+          "herdr.seen": "0",
+          "herdr.space": "sp272ce0a37ae3fc63396634038129e21b",
+          "herdr.tab": "tb2180bc1d5070131b264d51d0e2a8da95",
+          "where": "project-h / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t75",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-e",
+        "state": "live",
+        "turn": 0,
+        "where": "space-01 / 1"
+      },
+      "get": {
+        "address": "t75",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-e",
+        "labels": {
+          "herdr.seen": "0",
+          "herdr.space": "spc08a94eddacde553fa11c21938ba5c9f",
+          "herdr.tab": "tb114f17d741bf74d9a479be103383bbf0",
+          "where": "space-01 / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t76",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-e",
+        "state": "live",
+        "turn": 0,
+        "where": "space-01 / 1"
+      },
+      "get": {
+        "address": "t76",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-e",
+        "labels": {
+          "herdr.seen": "0",
+          "herdr.space": "spc08a94eddacde553fa11c21938ba5c9f",
+          "herdr.tab": "tb114f17d741bf74d9a479be103383bbf0",
+          "where": "space-01 / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "lost",
+        "reason": "argv is a shell carrying only the prompt shim herdr-core installs, so the pane has no program of its own",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "herdr-prompt-shim"
+      }
+    },
+    {
+      "address": "t77",
+      "scope": "local",
+      "ls": {
+        "agent": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "cwd": "C:\\Work\\Repos\\project-c\\epic-03",
+        "state": "live",
+        "turn": 0,
+        "where": "project-c · epic-03 / 1"
+      },
+      "get": {
+        "address": "t77",
+        "argv": [
+          "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+          "-NoExit",
+          "-Command",
+          "& 'claude' '--name' 'project-c · epic-03' '--remote-control' 'project-c · epic-03' '/yngorchestrator 198'"
+        ],
+        "cwd": "C:\\Work\\Repos\\project-c\\epic-03",
+        "labels": {
+          "herdr.seen": "0",
+          "herdr.space": "spd1ba39c34dc161d1073845fd923980f9",
+          "herdr.tab": "tb67de3eb9d7d44f6e68861a94098daeaa",
+          "where": "project-c · epic-03 / 1"
+        },
+        "state": "live",
+        "status": null
+      },
+      "verdict": {
+        "lost_or_live": "live",
+        "reason": "argv keeps the command the pane was created with",
+        "offered": true,
+        "offered_note": null,
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "pwsh",
+        "leader_is_shell": true,
+        "argv_payload": "command"
+      }
+    },
+    {
+      "address": "machine-b/t1m",
+      "scope": "remote",
+      "ls": {
+        "agent": "claude-code",
+        "cwd": "C:\\Work\\Repo\\project-j",
+        "state": "live",
+        "turn": 3,
+        "where": "project-j / 1"
+      },
+      "get": {
+        "address": "machine-b/t1m",
+        "argv": [
+          "powershell.exe",
+          "-NoExit",
+          "-Command",
+          "& 'claude'"
+        ],
+        "cwd": "C:\\Work\\Repo\\project-j",
+        "labels": {
+          "herdr.seen": "3",
+          "herdr.space": "sp368bdb53cd988a7d6971a6261b392c4e",
+          "herdr.tab": "tbf7b9767664e25e7b13d76c3fd7dab455",
+          "where": "project-j / 1"
+        },
+        "state": "live",
+        "status": {
+          "app": "claude-code",
+          "state": "done"
+        }
+      },
+      "verdict": {
+        "lost_or_live": "live",
+        "reason": "agent is claude-code: never a candidate (R3.5)",
+        "offered": false,
+        "offered_note": "another machine: never offered, counted in one line after the proposal (R9.2)",
+        "bare_shell_by_r3_3": false,
+        "argv_length": 4,
+        "argv_leader": "powershell",
+        "leader_is_shell": true,
+        "argv_payload": "command"
+      }
+    },
+    {
+      "address": "machine-b/t1r",
+      "scope": "remote",
+      "ls": {
+        "agent": "claude-code",
+        "cwd": "C:\\Work\\Repo\\project-j",
+        "state": "live",
+        "turn": 22,
+        "where": "space-02 / 1"
+      },
+      "get": {
+        "address": "machine-b/t1r",
+        "argv": [
+          "powershell.exe",
+          "-NoLogo",
+          "-NoExit",
+          "-Command",
+          "& 'claude'"
+        ],
+        "cwd": "C:\\Work\\Repo\\project-j",
+        "labels": {
+          "herdr.seen": "22",
+          "herdr.space": "sp1620338d0775ddddcd6e37285d1083c1",
+          "herdr.tab": "tbab211012ac82a199cac65b42cbb111d1",
+          "where": "space-02 / 1"
+        },
+        "state": "live",
+        "status": {
+          "app": "claude-code",
+          "state": "done"
+        }
+      },
+      "verdict": {
+        "lost_or_live": "live",
+        "reason": "agent is claude-code: never a candidate (R3.5)",
+        "offered": false,
+        "offered_note": "another machine: never offered, counted in one line after the proposal (R9.2)",
+        "bare_shell_by_r3_3": false,
+        "argv_length": 5,
+        "argv_leader": "powershell",
+        "leader_is_shell": true,
+        "argv_payload": "command"
+      }
+    },
+    {
+      "address": "machine-b/t1t",
+      "scope": "remote",
+      "ls": {
+        "agent": "claude-code",
+        "cwd": "C:\\Work\\Repo\\project-j",
+        "state": "live",
+        "turn": 0,
+        "where": "space-02 / 2"
+      },
+      "get": {
+        "address": "machine-b/t1t",
+        "argv": [
+          "powershell.exe",
+          "-NoLogo",
+          "-NoExit",
+          "-Command",
+          "& 'claude'"
+        ],
+        "cwd": "C:\\Work\\Repo\\project-j",
+        "labels": {
+          "herdr.seen": "0",
+          "herdr.space": "sp1620338d0775ddddcd6e37285d1083c1",
+          "herdr.tab": "tb52b0dec28b2f6d0fa08a349731c69f30",
+          "where": "space-02 / 2"
+        },
+        "state": "live",
+        "status": {
+          "app": "claude-code",
+          "state": "idle"
+        }
+      },
+      "verdict": {
+        "lost_or_live": "live",
+        "reason": "agent is claude-code: never a candidate (R3.5)",
+        "offered": false,
+        "offered_note": "another machine: never offered, counted in one line after the proposal (R9.2)",
+        "bare_shell_by_r3_3": false,
+        "argv_length": 5,
+        "argv_leader": "powershell",
+        "leader_is_shell": true,
+        "argv_payload": "command"
+      }
+    }
+  ],
+  "anonymised": {
+    "is": "yes",
+    "what": "Every value that named a person, a machine or a real folder has been replaced. The mapping back to the real values is NOT in this repository and is not recoverable from this file.",
+    "replaced": [
+      "the Windows user folder and user name: now C:\\Users\\dev",
+      "every project and worktree path: now C:\\Work\\Repos\\project-a .. project-h, with the second machine on C:\\Work\\Repo\\project-j. One pseudonym per real path, used the same way everywhere, and the folder-below-folder shape kept so R4.3 normalisation still has something to exercise",
+      "space names in where and in labels: now project-<x>, epic-01, fix-02, epic-03, space-01, space-02, with the / <n> tab-index suffix kept so R3.6 still parses",
+      "the second machine name: now machine-b, with the <machine>/<id> address shape kept so R9.2 still tests"
+    ],
+    "kept": [
+      "address values (t5t, t60, ...): they name nothing outside the machine that is gone",
+      "the argv element count and structure: shell leader, -NoExit, -Command, payload",
+      "the -Command payload itself: herdr-core prompt shim against the claude command. It is herdr code, carries no personal value, and is the test R3.8 is about",
+      "the shell basename in agent (pwsh.exe, powershell.exe) so claude-code still stands apart from a shell",
+      "state, status, turn, the lost or live verdict and its reason, and all counts",
+      "the opaque herdr.space and herdr.tab ids, which are random and name nothing"
+    ]
+  }
+}
