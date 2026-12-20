@@ -51,6 +51,23 @@ being lost. A program that announces one is restored; a program that announces
 none is replaced by a plain shell.
 _Avoid_: restart hook, respawn command
 
+**Candidate terminal**:
+A local, live terminal whose argv is a bare shell: one that lost its program
+and has not had another started in it. A pane still holding a live agent is
+not a candidate.
+_Avoid_: dead pane, orphan
+
+**Substantive session**:
+A session holding at least one user message that is not a local-command caveat,
+the wrapper a slash command's output arrives in. A session that is only a slash
+command is a stub, whatever its size.
+_Avoid_: real session, big session
+
+**Proposal**:
+The whole list `yngresume` prints before it asks anything: one row per candidate
+terminal, with the substantive session it would resume in it.
+_Avoid_: menu, prompt
+
 ### What this costs
 
 A lost terminal is not a crash to be debugged: it is the documented outcome for
