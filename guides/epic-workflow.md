@@ -2283,6 +2283,155 @@ there and they are yours once written.
 
 ------------------------------------------------------------------------
 
+## 27. Lost Terminals, and Bringing the Agents Back
+
+A reboot, a logout, or a crash of herdr-core kills its **holder** —
+the background process that keeps terminals alive while no window is
+showing them — and every terminal it was keeping dies with it. What
+comes back afterwards is not what you left, and the gap is worth
+naming precisely, because it is neither a crash to debug nor a loss of
+work.
+
+### What a lost terminal is
+
+Herdr restores the spaces, their tabs and their folders, then recovers
+each kept terminal *"using its OSC 7577 resume command, if available,
+or a shell"* (`hc run --help`).
+
+A **lost terminal** is one whose holder died. It keeps its address,
+its space, its tab and its `cwd`: the pane is live, usable, and
+sitting at a prompt in exactly the right folder. What it loses is the
+program that was running in it. The space comes back, the folder comes
+back, the address comes back — the program does not.
+
+### Why the agents do not come back
+
+A program is restored only if it announces a resume command, and
+Claude Code announces none: `7577` does not occur anywhere in the
+2.1.268 binary. With nothing to run, Herdr runs the fallback its own
+help text promises — a shell — so every pane that held an agent comes
+back a bare shell. This is documented behaviour: not a Herdr bug, and
+not a playbook bug.
+
+Three things could fail independently here, and only the middle one
+does:
+
+| What        | After the holder dies                                   |
+|-------------|---------------------------------------------------------|
+| **Space**   | restored, with its tab and its folder                   |
+| **Agent**   | gone; a shell is in its pane                            |
+| **Session** | never lost; it is on disk, resumable by id              |
+
+A **session** survives the **agent** that was reading it. It lives in
+`~/.claude/projects/`, it outlives any process or window, and it can
+be resumed by id long after the program that hosted it is gone. So
+**nothing is lost** — the conversations are only unreachable, because
+the one way back to one is to find its id by hand, once per space.
+That is also why a report saying only "the session didn't start" is
+not a diagnosis: it does not say which of the three is missing.
+
+### A clean `hc server stop` restores no agents
+
+Stopping the holder before a planned restart makes the loss
+deliberate, and the core log says which kind of loss it was:
+
+``` text
+core: holder pid=27008 instance=055f50bb…: stopped_by_restart, live terminals lost=17, unexpected
+core: holder pid=22916 instance=53547b4d…: EOF, live terminals lost=0, expected drain
+```
+
+`expected drain, lost=0` against `stopped_by_restart, unexpected` is
+the whole of the difference. **A clean shutdown restores no agents.**
+The panes still come back as bare shells and the agents are still
+gone; a clean stop only makes the loss orderly and accounted for. It
+is hygiene, not a fix.
+
+Read it as the fix and the cost falls due anyway: you stop your holder
+before a reboot, feel covered, and lose your agents exactly as if you
+had not. The hygiene is worth having — a deliberate drain says the
+loss was yours rather than a crash to go looking for — but the way
+back to the agents is `yngresume` below, not the clean stop.
+
+### `yngresume` offers them back
+
+`yngresume` is the way back. Run it in any terminal, with no argument,
+after a machine comes back:
+
+``` text
+yngresume
+```
+
+It is machine-wide, and it is **not** an orchestrator command: there
+is no `/yngresume`, no step in the orchestrator skill, and nothing
+about it is per project — it works the same from your home directory
+as from a worktree. That is deliberate. Of the ten sessions one
+holder's death took on the machine this was measured on, none was a
+playbook run: they were hand-started agents in four unrelated
+repositories, and a recovery scoped to Epics would have recovered none
+of them. `yngorch` installs it per user, on your PATH beside `yngv`
+and `yngboard` (section 25, *Install*).
+
+What it does, in order:
+
+1.  **Finds the candidates.** A **candidate terminal** is a local,
+    live terminal whose argv is a bare shell — one that lost its
+    program and has not had another started in it. A pane that still
+    holds a live agent is not a candidate, so a second run proposes
+    only what is still lost.
+2.  **Finds the sessions.** For each candidate it reads the sessions
+    recorded for that pane's folder and keeps the **substantive**
+    ones: a session holding at least one real user message, not just a
+    slash command's output. Size is not the test and recency is not
+    the test — the newest session in a worktree in daily use is
+    routinely a `/clear` stub. A folder with nothing substantive is
+    dropped rather than offered.
+3.  **Prints the whole proposal, before asking anything**, one row per
+    candidate, so you see the scale before you decide anything:
+
+    ``` text
+    YNGAIPlaybook · epic177-yngboardcommand            t6k
+      C:\Eme\Source Codes\YNGAIPlaybook\epic177-yngboardcommand   epic/177-yngboardcommand
+      [1] 1cc51876  1.5 MB  2026-11-26  "confinue"
+    ```
+
+    The space and the pane's address, then the folder and the branch,
+    then the session it would resume: its short id, its size, the date
+    of its last record, and its opening line. Where a folder has more
+    conversations, they are listed under it, numbered.
+
+4.  **Asks, one candidate at a time**, in the order proposed: `y`
+    resumes, `n` skips, `q` stops asking and resumes what you already
+    confirmed, and a number picks a different session from that row's
+    list. **Enter is `n`.** Nothing is confirmed in bulk, and with no
+    terminal to ask in it prints the proposal, says that confirming
+    needs a terminal, and sends nothing.
+5.  **Resumes into the pane that is already there**, by typing the
+    command into it (`hc send <address> "claude --resume <id> --name
+    …"`) rather than opening a new one — the pane already survived in
+    the right space on the right folder, and adopting a fresh terminal
+    would leave the space holding two where one was wanted. The name
+    is the space's own, so the tab, the prompt box and `/resume` go on
+    saying which worktree the conversation belongs to. Remote Control
+    stays off unless you pass `--remote-control`.
+
+**It never fires by itself.** Not from `yngorch`, not from a shell
+profile, not from the Herdr app's start, not from the orchestrator.
+Relaunching several agents that will then act on repositories is a
+person's decision — gate 1 (section 6) applied to a machine coming
+back — and the moment it would fire on its own is the moment you are
+still logging in.
+
+It also keeps no state of its own: no config key, no run log line, no
+file anywhere. It reads what `hc` reports and what Claude Code already
+wrote, and its only write of any kind is the command it sends into a
+pane you confirmed. Terminals on other machines are counted in one
+line after the proposal and not offered, so their absence is visible
+rather than silent, and on a machine that lost nothing it prints one
+line — `nothing to bring back: no terminal on this machine lost an
+agent` — and stops.
+
+------------------------------------------------------------------------
+
 ## Summary
 
 The **Bare Repository + Git Worktrees Pattern** provides a structured
