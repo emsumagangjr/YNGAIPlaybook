@@ -65,6 +65,7 @@ scripts/yngresume.ps1, scripts/yngresume.sh   find, propose, confirm, resume (R2
 scripts/yngorch.ps1, scripts/yngorch.sh       step 7 installs yngresume beside yngv and yngboard (R10)
 docs/specs/yngresume/requirements.md          this file
 docs/specs/yngresume/decisions.md             the options refused (already on the branch)
+docs/specs/yngresume/fixtures/                the recorded lost panes R3.4 and R12 are checked against (R3.7)
 GLOSSARY.md                                   candidate terminal, substantive session, proposal (R13)
 guides/epic-workflow.md                       section 27: a lost terminal, why agents do not come back, yngresume (R14)
 README.md, INSTALL.md                         yngresume in the scripts list, the install step, the PATH note (R14)
@@ -154,7 +155,7 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     |----------------------------------|---------------------------------------------------|---------------|----------|
     | `t77`, live orchestrator run     | `pwsh.exe -NoExit -Command & 'claude' '--name' …` | `pwsh.exe`    | `null`   |
     | `t5t`, `t60`, `t66`, `t6n`, lost | `pwsh.exe`                                        | `pwsh.exe`    | `null`   |
-    | `stovepipe-00212/t1r`, live run  | —                                                 | `claude-code` | `done`   |
+    | `machine-b/t1r`, live run        | —                                                 | `claude-code` | `done`   |
 
     A pane running a live orchestrator run on Windows reports
     `agent: pwsh.exe` and `status: null`, exactly like a lost one,
@@ -170,6 +171,41 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     space name — the part of `where` before ` / `, the tab index being
     the part after. A candidate with no `where` uses its `cwd`'s folder
     name.
+7.  **The fixture.**
+    `docs/specs/yngresume/fixtures/lost-panes-2026-12-21.json` is the
+    machine of the Purpose's log, recorded four days after the holder
+    died and before a single lost pane had been closed or reused: one
+    run of `hc ls --json` and `hc get <address> --json` over all 29
+    terminals, 26 of them local, 25 of those lost. It exists because
+    the state cannot be made again — `hc server stop` drains with
+    `lost=0` and leaves no lost terminal behind (R1.3) — so **R3.4's
+    table and R12's three measurements are checked against this file**,
+    not against whatever the machine happens to hold on the day. It is
+    a recording and not a test: nothing in the build reads it, and the
+    README beside it says what was captured, when, and what the machine
+    had just been through. It carries addresses, argv, cwd, labels,
+    state and status, and no session content:
+    `~/.claude/projects/` was not opened to make it, so R4 has no
+    fixture and is measured on a live machine. It is **anonymised**,
+    and this repository is public: every path, user name, space name
+    and machine name in it is a stable pseudonym, and the mapping back
+    is not in the repository. What anonymising had to preserve is what
+    the requirements test on — the argv element count and its
+    `-Command` payload, the `<machine>/<id>` address shape R9.2 reads,
+    the ` / <n>` suffix R3.6 parses, and one folder sitting below
+    another for R4.3 — so a pseudonym is never a reason a measurement
+    cannot be made. The file and its README both carry the account of
+    what was replaced; a later recording is anonymised the same way
+    before it is committed.
+8.  The recording does not bear out R3.3 **as written**. Every local
+    pane on it has a four-element argv — the shell, `-NoExit`,
+    `-Command`, and a payload — so the one-element test matches none of
+    the 29, the 25 lost included. What separates them is the payload:
+    the prompt shim herdr-core installs on a replaced pane, against the
+    command a live pane was created with. The rule R3.2 tests on is to
+    be settled against the fixture before R3 is built; until it is,
+    R3.4's `argv` column, which abbreviates a lost pane to `pwsh.exe`,
+    is read as the leader of that argv rather than the whole of it.
 
 ## R4 Which sessions a candidate has
 
@@ -211,7 +247,7 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
 
     ``` text
     YNGAIPlaybook · epic177-yngboardcommand            t6k
-      C:\Eme\Source Codes\YNGAIPlaybook\epic177-yngboardcommand   epic/177-yngboardcommand
+      C:\Work\Repos\YNGAIPlaybook\epic177-yngboardcommand   epic/177-yngboardcommand
       [1] 1cc51876  1.5 MB  2026-11-26  "confinue"
     ```
 
@@ -304,7 +340,7 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     relaunches agents onto a repository nobody is watching is not what a
     person reaches for while their own machine is coming back. Remote
     terminals are counted in one line after the proposal — `3 terminals
-    on stovepipe-00212 not offered: yngresume is local only` — so their
+    on machine-b not offered: yngresume is local only` — so their
     absence is visible rather than silent.
 3.  **It writes no state.** No config key, no run log line, no file of
     its own, nothing under `.yngaiplaybook/`. It reads `hc ls`, `hc get`
@@ -361,7 +397,9 @@ file carries the reasoning and the date.
 
 These are open measurements, not design questions. Each is settled by
 running it on the machine of the Purpose's log, and its answer recorded
-in `decisions.md` as a dated line.
+in `decisions.md` as a dated line. What that machine held is recorded
+in R3.7's fixture, so a measurement made later still has the state it
+was asked about to check itself against.
 
 1.  **`hc send` into an idle shell.** A shell terminal reports
     `status: null` and `turn: 0` (R3.4), so `hc send --if idle`, whose
