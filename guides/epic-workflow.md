@@ -1805,12 +1805,15 @@ to yours, as below) and
 `.bare/info/exclude` (Git's local ignore file, never pushed), links
 every worktree, and `.shared/.claude/` into the root's own `.claude/`,
 through `yngshared`, sets up the workflow states in the issues repo
-(*setup states*) when the provider's tool check passes, and puts two
-commands in your `~/.local/bin`: `yngv`, the file viewer, and
-`yngboard`, which opens this worktree's run board with it (*Run board*
-below). On Windows it also adds that folder to your user PATH; on
+(*setup states*) when the provider's tool check passes, and puts three
+commands in your `~/.local/bin`: `yngv`, the file viewer, `yngboard`,
+which opens this worktree's run board with it (*Run board* below), and
+`yngresume`, which offers back the agents a holder's death took
+(section 27). On Windows it also adds that folder to your user PATH; on
 macOS/Linux it prints the line to add when it is missing, and
-`-BinDir <path>` / `--bin-dir <path>` sends both somewhere else.
+`-BinDir <path>` / `--bin-dir <path>` sends all three somewhere else.
+`-SkipViewer` / `--skip-viewer` leaves out `yngv` and `yngboard`, never
+`yngresume`.
 Then set `auto-promote:` and your merge rules in
 `.yngaiplaybook/yngorchestratorconfig.yml`.
 
@@ -2369,7 +2372,14 @@ holder's death took on the machine this was measured on, none was a
 playbook run: they were hand-started agents in four unrelated
 repositories, and a recovery scoped to Epics would have recovered none
 of them. `yngorch` installs it per user, on your PATH beside `yngv`
-and `yngboard` (section 25, *Install*).
+and `yngboard` (section 25, *Install*): step 7 copies all three into
+`-BinDir` / `--bin-dir` and puts that folder on your user PATH.
+`--skip-viewer` does not leave it out — that flag drops `yngv`, and
+`yngboard` with it, because `yngboard` opens a board *with* `yngv`,
+while `yngresume` opens nothing in a browser and never calls it. The
+installer also warns, without stopping, when herdr-core's `hc` is not
+on your PATH, or `jq` on macOS and Linux: `yngresume` is installed
+either way and exits 1 until they are there.
 
 What it does, in order:
 

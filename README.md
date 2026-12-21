@@ -57,8 +57,9 @@ YNGAIPlaybook/
 └── scripts/
     ├── yngv.ps1 / .sh       ← view files from the CLI (markdown rendered in the browser, and HTML opened as it is, new in 1.15.0); yngorch puts it on your PATH
     ├── yngboard.ps1 / .sh   ← open this worktree's run board, written by the orchestrator as a run goes; yngorch puts it on your PATH beside yngv
+    ├── yngresume.ps1 / .sh  ← offer back the agents a reboot, a logout or a herdr-core crash took, and resume them into the panes they were taken from; yngorch puts it on your PATH beside yngv and yngboard
     ├── yngshared.ps1 / .sh  ← share private files (.env, secrets) across worktrees, and the agent's files with the root
-    └── yngorch.ps1 / .sh    ← install or upgrade the YNG Orchestrator in a project, uncommitted, plus yngv and yngboard for you
+    └── yngorch.ps1 / .sh    ← install or upgrade the YNG Orchestrator in a project, uncommitted, plus yngv, yngboard and yngresume for you
 ```
 
 ## Prerequisites
@@ -75,7 +76,7 @@ Known Git host CLIs:
 |------|-----|-------|--------|------------------|----------------|----------------|
 | GitHub | [`gh`](https://cli.github.com) | `gh auth status` | `gh auth login` | `winget install --id GitHub.cli -e` | `brew install gh` | [cli.github.com](https://github.com/cli/cli/blob/trunk/docs/install_linux.md) |
 | GitLab | [`glab`](https://gitlab.com/gitlab-org/cli) | `glab auth status` | `glab auth login` | `winget install --id GLab.GLab -e` | `brew install glab` | [gitlab.com/gitlab-org/cli](https://gitlab.com/gitlab-org/cli#installation) |
-| `jq` (the orchestrator on GitLab and Bitbucket) | [`jq`](https://jqlang.org) | `jq --version` | — | `winget install jqlang.jq` | `brew install jq` | `sudo apt install jq` |
+| `jq` (the orchestrator on GitLab and Bitbucket; `yngresume` on macOS and Linux) | [`jq`](https://jqlang.org) | `jq --version` | — | `winget install jqlang.jq` | `brew install jq` | `sudo apt install jq` |
 | Bitbucket Cloud | `curl` and an API token (no CLI) | `curl --version`, and `BITBUCKET_EMAIL`, `BITBUCKET_API_TOKEN` set | create the token and set both variables ([INSTALL.md](INSTALL.md#bitbucket-api-token)) | built into Windows 10 and later | built in | your package manager, e.g. `sudo apt install curl` |
 | Azure DevOps | [`az`](https://learn.microsoft.com/cli/azure/) + `azure-devops` extension | `az account show` | `az login` | `winget install --id Microsoft.AzureCLI -e` | `brew install azure-cli` | [learn.microsoft.com](https://learn.microsoft.com/cli/azure/install-azure-cli-linux) |
 | Gitea, Forgejo, Codeberg | [`tea`](https://gitea.com/gitea/tea) | `tea login list` | `tea login add` | `winget install --id Gitea.tea -e` | `brew install tea` | [gitea.com/gitea/tea](https://gitea.com/gitea/tea/releases) |
@@ -127,7 +128,9 @@ For a new project, add its repository URL: `...into a new project for https://gi
    ~/.yngaiplaybook/scripts/yngorch.sh             # macOS/Linux
    ```
 
-   It works out your provider from `origin`, installs the orchestrator beside `.bare/`, writes `.yngaiplaybook/` with its config, and puts `yngv` and `yngboard` on your PATH. Open a new terminal afterwards.
+   It works out your provider from `origin`, installs the orchestrator beside `.bare/`, writes `.yngaiplaybook/` with its config, and puts `yngv`, `yngboard` and `yngresume` on your PATH. Open a new terminal afterwards.
+
+   `yngresume` is machine-wide rather than per project, so `yngorch` puts it on your PATH for you whichever project you run the installer from, and `--skip-viewer` does not leave it out: that flag drops `yngv`, and `yngboard` with it, but `yngresume` opens nothing in a browser. It needs [herdr-core](https://herdr.dev)'s `hc` (and `jq`, on macOS and Linux) to do anything; without them the installer warns and carries on.
 
 4. **Check it:** run `/yngorchestrator continue` in Claude Code from the project root. It lists the runs in progress, or tells you there are none.
 
