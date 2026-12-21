@@ -2390,7 +2390,7 @@ What it does, in order:
 
     ``` text
     YNGAIPlaybook · epic177-yngboardcommand            t6k
-      C:\Eme\Source Codes\YNGAIPlaybook\epic177-yngboardcommand   epic/177-yngboardcommand
+      C:\Work\Repos\YNGAIPlaybook\epic177-yngboardcommand   epic/177-yngboardcommand
       [1] 1cc51876  1.5 MB  2026-11-26  "confinue"
     ```
 
