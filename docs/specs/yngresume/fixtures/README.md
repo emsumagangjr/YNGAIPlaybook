@@ -121,16 +121,46 @@ What separates them is not the length but the payload after
 | 25 local | `$global:__hc_prompt = $function:prompt; ...` — the prompt shim herdr-core installs when it replaces a pane's program | lost |
 | `t77`    | `& 'claude' '--name' '...' '/yngorchestrator 198'` — the command the pane was created with | live |
 
-The split is clean, and it is the split R3.4's table recorded; R3.4's
-`argv` column abbreviates the lost panes to `pwsh.exe`, which this file
-shows is the leader of a longer argv rather than the whole of it. On
-the second machine the same live case appears in a third shape —
+The split is clean. R3.4's `argv` column used to abbreviate the lost
+panes to `pwsh.exe`, which this file shows is the leader of a longer
+argv rather than the whole of it; it now carries the payload, because
+the payload is the whole of the difference. On the second machine the
+same live case appears in a third shape —
 `powershell.exe -NoLogo -NoExit -Command & 'claude'` — so the payload
 test, not the element count, is what holds across panes.
 
-Settling R3.3 against this is a decision for a person, not for the
-recording. R3.8 in [../requirements.md](../requirements.md) carries
-what the recording shows and leaves the rule open.
+**Settled on 2026-12-21**, by the person, against this file: R3.3 tests
+the payload, and matches herdr-core's shim **by prefix**
+(`$global:__hc_prompt`) rather than in full, because the shim is
+herdr's to change between versions and a literal match would quietly
+stop recognising lost panes after an upgrade. R3.8 in
+[../requirements.md](../requirements.md) records the refutation, and
+[../decisions.md](../decisions.md) carries the dated line.
+
+## Checking R3.3's rule against this file
+
+`yngresume` reads this recording instead of the machine when
+`YNGRESUME_RECORDING` names it, so the rule can be re-checked by
+anyone, on any machine, long after this state is gone. Point it at a
+sessions folder holding nothing for these pseudonymous paths — an
+empty folder will do — and both scripts print exactly this:
+
+``` bash
+CLAUDE_CONFIG_DIR=/tmp/no-sessions \
+  YNGRESUME_RECORDING=lost-panes-2026-12-21.json yngresume
+```
+
+``` text
+nothing to bring back: 25 terminals lost their program, and no folder of theirs has a session to resume
+3 terminals on machine-b not offered: yngresume is local only
+```
+
+The `25` is what R3.3's rule selected: the 25 panes this file marks
+lost, without `t77`, which is live, and without the three on
+`machine-b`, which are another machine's. Any other number is the rule
+having drifted from the recording. Nothing is sent, `hc` is not called
+at all, and the pane `yngresume` is itself running in is not excluded
+from a recording — a recording is another machine at another moment.
 
 ## Re-deriving R3.4's table
 

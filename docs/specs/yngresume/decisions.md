@@ -65,3 +65,21 @@ Dated log of options refused, one line of why each.
   deliberate — `expected drain, lost=0` in the core log, against the
   `unexpected` case — but it restores no agents. Documented as hygiene
   and said plainly not to be a fix, or it will be read as one.
+- **2026-12-21** Adopted, refuted, and replaced: "an argv is a bare
+  shell when it holds **exactly one element** whose file name is a
+  shell" (R3.3 as first written). The recording of 2026-12-21,
+  `fixtures/lost-panes-2026-12-21.json`, matches that rule **zero**
+  times across 29 terminals, the 25 lost included: every local pane's
+  argv is four elements — the shell, `-NoExit`, `-Command` and a
+  payload — so R3 as written would have recovered nothing, and R3.4's
+  table hid it by abbreviating a lost pane's argv to its leader. What
+  replaced it tests the **payload**: a pane lost its program when its
+  leader is a shell and nothing after the leader names a program, a
+  command switch's payload counting as no program when it begins with
+  herdr-core's prompt shim. The shim is matched **by prefix**
+  (`$global:__hc_prompt`), never in full, because the shim is herdr's
+  to change between versions and a literal match would quietly stop
+  recognising lost panes after an upgrade — failing silently and in
+  the direction that loses agents. Checked against the recording, the
+  replacement selects the 25 panes it marks lost and neither the live
+  local pane nor the three on the second machine.

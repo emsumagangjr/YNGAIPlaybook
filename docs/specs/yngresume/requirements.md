@@ -108,17 +108,25 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     | `--remote-control` (`-RemoteControl`)   | resume with Remote Control on (R8.3) |
 
     Anything else is refused with the usage on standard error, before
-    anything is read, and exits 2.
+    anything is read, and exits 2. `--remote-control` arrives with the
+    resuming half (R6–R8); until then it is a flag `yngresume` does not
+    take and is refused like any other.
 3.  Exit codes:
 
     | Code | When |
     |------|------|
     | 0    | the proposal was printed, and every confirmed resume was sent — including when nothing was confirmed |
     | 0    | nothing was lost: one line saying so (R5.5) |
-    | 1    | `hc` is not on PATH, or its server is not running, or `~/.claude/projects/` does not exist |
+    | 1    | `hc` is not on PATH, or its server is not running, or the sessions folder does not exist, or (`yngresume.sh` only) `jq` is not on PATH |
     | 2    | an argument it does not take |
 
     Nothing lost is a **good** outcome, not a failure: it exits 0.
+    `yngresume.sh` reads JSON with `jq`, which macOS and most Linux
+    installs do not carry by default, so a missing `jq` is named in its
+    own line and is the same kind of answer as a missing `hc`:
+    something to install, with nothing read and nothing written in the
+    meantime. `yngresume.ps1` uses PowerShell's own `ConvertFrom-Json`
+    and needs neither.
 4.  It runs from any folder. Nothing about it is per-project: it does
     not look for `.bare/`, it does not read a project config, and it
     works the same from the home directory as from a worktree.
@@ -141,21 +149,62 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     | lost its program  | `argv` is a bare shell (R3.3) |
     | not this pane     | its address is not the terminal `yngresume` is itself running in |
 
-3.  **`argv` is the test, not `agent`.** An argv is a bare shell when it
-    holds exactly one element whose file name, without its extension and
-    folded for case, is one of `pwsh`, `powershell`, `cmd`, `bash`,
-    `zsh`, `sh`, `fish`. An argv with more than one element kept the
-    command it was created with and was therefore never replaced.
+3.  **`argv` is the test, not `agent`**, and what it tests is the
+    payload, not the number of elements. An argv is a **bare shell** —
+    it **lost its program**, and the two phrases mean this one thing
+    wherever this spec and the glossary use them — when both of these
+    hold:
+
+    - its **leader is a shell**: the file name of `argv[0]`, without its
+      extension and folded for case, is one of `pwsh`, `powershell`,
+      `cmd`, `bash`, `zsh`, `sh`, `fish`;
+    - **nothing after the leader names a program**: every later element
+      is either an **option** — it begins with `-` or `/` — or the
+      **payload** of a command switch (`-Command`, `-c`, `/c`, `/k`)
+      that begins with one of herdr-core's prompt shim prefixes:
+
+      | Prefix                | Shell      | Recorded in                 |
+      |-----------------------|------------|-----------------------------|
+      | `$global:__hc_prompt` | PowerShell | `hc 0.1.23`, R3.7's fixture |
+
+    A pane whose program herdr-core could not bring back comes back as
+    a shell carrying that shim and nothing else. A pane that kept its
+    program carries the program: as a `-Command` payload
+    (`& 'claude' '--name' …`), as a script after `-File`, or as a bare
+    argument (`bash run.sh`) — each of which this rule reads as a
+    program, because it is neither an option nor the shim. The rule is
+    written that way round, rather than as a list of the switches a
+    shell takes, so that a switch nobody here has thought of cannot
+    turn a live pane into a candidate.
+
+    **The shim is matched by prefix, never in full.** The shim is
+    herdr's to change between versions, and a literal match would
+    quietly stop recognising lost panes after a herdr upgrade: the
+    failure would be silent and in the direction that loses agents —
+    `yngresume` would propose nothing, and the person would read that
+    as nothing to bring back. The prefix is the shim's first statement,
+    which names herdr-core's own `__hc_` variable: the narrowest thing
+    that survives a rewrite of the shim's body. A shim recorded for
+    another shell is added to the table with the version it was seen
+    in; until one is, a pane of that shell is a candidate only when its
+    argv carries no payload at all.
 4.  The `agent` field **cannot** carry this test, and the Epic body's
     "`hc ls` reports the difference directly" holds only where a pane
     was created with `claude` as its program. Measured on 2026-12-21, on
     the machine of the Purpose's log:
 
-    | Terminal                         | `argv`                                            | `agent`       | `status` |
-    |----------------------------------|---------------------------------------------------|---------------|----------|
-    | `t77`, live orchestrator run     | `pwsh.exe -NoExit -Command & 'claude' '--name' …` | `pwsh.exe`    | `null`   |
-    | `t5t`, `t60`, `t66`, `t6n`, lost | `pwsh.exe`                                        | `pwsh.exe`    | `null`   |
-    | `machine-b/t1r`, live run        | —                                                 | `claude-code` | `done`   |
+    | Terminal                              | `argv`                                                              | `agent`       | `status` |
+    |---------------------------------------|---------------------------------------------------------------------|---------------|----------|
+    | `t77`, live orchestrator run          | `pwsh.exe -NoExit -Command "& 'claude' '--name' … '/yngorchestrator 198'"` | `pwsh.exe`    | `null`   |
+    | `t5t`, `t60`, `t66`, `t6n` and 21 more, lost | `pwsh.exe -NoExit -Command "$global:__hc_prompt = $function:prompt; …"` | `pwsh.exe`    | `null`   |
+    | `machine-b/t1r`, live run elsewhere   | `powershell.exe -NoLogo -NoExit -Command "& 'claude'"`              | `claude-code` | `done`   |
+
+    Every local pane's argv is the shell, `-NoExit`, `-Command` and a
+    payload, whether it lost its program or not: the **payload** is the
+    whole of the difference, which is why R3.3 tests it and why this
+    column shows it in full. An earlier version of this table
+    abbreviated a lost pane's argv to `pwsh.exe`, and that abbreviation
+    is how "exactly one element" survived review once already (R3.8).
 
     A pane running a live orchestrator run on Windows reports
     `agent: pwsh.exe` and `status: null`, exactly like a lost one,
@@ -181,9 +230,13 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     `lost=0` and leaves no lost terminal behind (R1.3) — so **R3.4's
     table and R12's three measurements are checked against this file**,
     not against whatever the machine happens to hold on the day. It is
-    a recording and not a test: nothing in the build reads it, and the
-    README beside it says what was captured, when, and what the machine
-    had just been through. It carries addresses, argv, cwd, labels,
+    a recording and not a test: no build step reads it, and the README
+    beside it says what was captured, when, and what the machine had
+    just been through. What it does support is being read *instead of*
+    the machine — `YNGRESUME_RECORDING=<file> yngresume` lists and
+    proposes against the recording, calling `hc` not at all — which is
+    how R3.3's rule is checked against the 25 lost panes by anyone, on
+    any machine, long after that state is gone. It carries addresses, argv, cwd, labels,
     state and status, and no session content:
     `~/.claude/projects/` was not opened to make it, so R4 has no
     fixture and is measured on a live machine. It is **anonymised**,
@@ -197,37 +250,57 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     cannot be made. The file and its README both carry the account of
     what was replaced; a later recording is anonymised the same way
     before it is committed.
-8.  The recording does not bear out R3.3 **as written**. Every local
-    pane on it has a four-element argv — the shell, `-NoExit`,
-    `-Command`, and a payload — so the one-element test matches none of
-    the 29, the 25 lost included. What separates them is the payload:
-    the prompt shim herdr-core installs on a replaced pane, against the
-    command a live pane was created with. The rule R3.2 tests on is to
-    be settled against the fixture before R3 is built; until it is,
-    R3.4's `argv` column, which abbreviates a lost pane to `pwsh.exe`,
-    is read as the leader of that argv rather than the whole of it.
+8.  **The recording settled R3.3, by refuting it.** R3.3 first read
+    "exactly one element whose file name is a shell". Every local pane
+    on the recording has a four-element argv — the shell, `-NoExit`,
+    `-Command` and a payload — so that test matched none of the 29, the
+    25 lost included, and R3 as written would have recovered nothing.
+    What separates them is the payload: the prompt shim herdr-core
+    installs on a replaced pane, against the command a live pane was
+    created with. R3.3 above is what replaced it, decided by the person
+    on 2026-12-21 and dated in `decisions.md`. Checked against the
+    recording, the rule now in R3.3 selects **the 25 panes the fixture
+    marks lost and nothing else**: not the live local pane (`t77`), and
+    not the three on `machine-b`. That check is repeated by running
+    `yngresume` against the recording, as the fixture's README says.
 
 ## R4 Which sessions a candidate has
 
 1.  Claude Code keeps sessions at
     `~/.claude/projects/<slug>/<session id>.jsonl`, one JSON record per
-    line. Every record carries `cwd`, `sessionId`, `gitBranch`,
-    `version` and `timestamp`.
+    line, under `$CLAUDE_CONFIG_DIR` where that is set — Claude Code's
+    own variable, which `yngresume` reads rather than inventing one of
+    its own. A conversation record carries `cwd`, `sessionId`,
+    `gitBranch`, `version` and `timestamp`; the housekeeping records a
+    file opens with (`mode`, `last-prompt` and the like) carry none of
+    them, so what is read out of a head is the **first record that
+    carries the field**, not the first record.
 2.  A candidate's sessions are found by its `cwd`, and **the match is
     made on the `cwd` in the data, never on the folder name**. `<slug>`
     is Claude Code's own encoding of a path and is not this project's to
     depend on: it is used only as a fast path, and every file it finds
-    is confirmed by reading `cwd` out of the file's head. With no slug
-    match, every folder under `~/.claude/projects/` is scanned the same
-    way. Reading a session's head is enough for this, so the scan stays
-    cheap across files of any size.
+    is confirmed by reading `cwd` out of the file's head. A slug that
+    matches no folder, and a slug folder that confirms nothing, both
+    fall back to every folder under the sessions folder, scanned the
+    same way. Reading a session's head — its first hundred records for a
+    `cwd`, its first two hundred for what it holds (R4.4) — is enough
+    for both, so the scan stays cheap across files of any size, and the
+    fallback reads each file's head once for the whole run rather than
+    once per candidate.
 3.  Paths are compared after normalising separators, a trailing
-    separator, and, on Windows, case — the same normalisation
-    `launch.md` applies when it matches a lock's worktree against a
-    terminal's `cwd`.
-4.  A session is **substantive** when it holds at least one user message
-    that is not a local-command caveat — the wrapper Claude Code puts
-    around a slash command's output. **Size is not the test.** In
+    separator, and, for a drive-rooted path, case — the same
+    normalisation `launch.md` applies when it matches a lock's worktree
+    against a terminal's `cwd`. A drive letter is what marks a path
+    whose case does not matter, so a recording of a Windows machine
+    read on any machine compares the same way.
+4.  A session is **substantive** when its head holds at least one user
+    message that is more than local-command machinery: either **prose**
+    — text left once the caveat Claude Code wraps a slash command's
+    output in, the `<command-…>` wrappers, `<local-command-stdout>`,
+    `<local-command-stderr>`, a session reminder and a hook's output
+    have been stripped — or a **tool result**, which says a turn ran in
+    that session. A session that is only a slash command and its output
+    is a **stub**. **Size is not the test.** In
     `epic177-yngboardcommand` the newest session is a 2.8 KB `/clear`
     stub and the real one is 1.6 MB from five days earlier; `claude -c`
     resumes the stub. A folder whose sessions are all stubs has nothing
@@ -241,20 +314,31 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
 
 1.  Every candidate that survives R4 gets one row, and **the whole
     proposal is printed before a single question is asked**, so the
-    person sees the scale before deciding anything.
+    person sees the scale before deciding anything. One line above the
+    rows gives the scale in figures: how many local terminals lost
+    their program, of how many, and how many of those have a session to
+    resume.
 2.  A row names the space, the address, the folder, the branch, and the
     one session proposed for it:
 
     ``` text
+    yngresume: 7 of 26 local terminals lost their program; 4 have a session to resume
+
     YNGAIPlaybook · epic177-yngboardcommand            t6k
       C:\Work\Repos\YNGAIPlaybook\epic177-yngboardcommand   epic/177-yngboardcommand
       [1] 1cc51876  1.5 MB  2026-11-26  "confinue"
+      [2] 3f0a9b21  210.4 KB  2026-11-24  "/yngorchestrator 177"
+      (2 more sessions in this folder)
     ```
 
     The session line is its short id, its size, the date of its last
-    record, and its **opening line**: the first substantive user message
-    (R4.4), on one line, whitespace collapsed, trimmed with an ellipsis
-    past 70 characters. `gitBranch` from the session's head gives the
+    record as that record writes it, and its **opening line**: the
+    first substantive user message (R4.4), on one line, whitespace
+    collapsed, trimmed to 70 characters with an ellipsis. A session
+    whose work was all done for a slash command has no such message,
+    and shows the command that started it instead — `/yngorchestrator
+    177` above — because a row with nothing in that field names no
+    conversation at all. `gitBranch` from the session's head gives the
     branch; a session that records none leaves the field out.
 3.  The session proposed is the **largest substantive** one for that
     folder, not the newest, for the reason R4.4 measures. Recency is
@@ -263,11 +347,23 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     under the proposed one, numbered `[2]`, `[3]`, …, newest first, so a
     person who recognises a different conversation can choose it (R6.3).
     At most five are listed, with a line naming how many more there are.
-5.  With no candidate at all, or none with a substantive session, it
-    prints one line — `nothing to bring back: no terminal on this
-    machine lost an agent` — and exits 0 (R2.3).
+5.  With nothing to propose it prints **one line** and exits 0 (R2.3),
+    and the line says which of the two cases it is:
+
+    - no candidate at all: `nothing to bring back: no terminal on this
+      machine lost an agent`;
+    - candidates, none with a substantive session: `nothing to bring
+      back: <n> terminals lost their program, and no folder of theirs
+      has a session to resume`.
+
+    The second carries the count because a person who has just lost
+    twenty-five panes is owed the difference between "nothing was lost"
+    and "nothing can be brought back". R9.2's line still follows it
+    where there are terminals on another machine.
 6.  Rows are ordered by folder, so several panes on one worktree sit
-    together.
+    together; panes on the same folder are then ordered by address. The
+    order is taken on the folder with separators and case folded, so
+    the two scripts order alike.
 
 ## R6 Confirming, one at a time
 
@@ -341,11 +437,20 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     person reaches for while their own machine is coming back. Remote
     terminals are counted in one line after the proposal — `3 terminals
     on machine-b not offered: yngresume is local only` — so their
-    absence is visible rather than silent.
+    absence is visible rather than silent. With panes on more than one
+    machine the names are listed in that same line, comma separated.
+    Another machine's terminal is never read either: `hc get` is asked
+    only about local, live panes, so nothing on another machine is so
+    much as inspected.
 3.  **It writes no state.** No config key, no run log line, no file of
     its own, nothing under `.yngaiplaybook/`. It reads `hc ls`, `hc get`
-    and `~/.claude/projects/`, and its only write of any kind is
-    `hc send` (R7.1).
+    and the sessions folder, and its only write of any kind is
+    `hc send` (R7.1). Until the resuming half lands, there is no write
+    at all: the proposing half prints the proposal, says in one line
+    that nothing was sent, and stops. Reading a recording instead of
+    the machine (`YNGRESUME_RECORDING`, R3.7) reads a file and calls
+    `hc` not at all, and the pane `yngresume` runs in is excluded only
+    when it is this machine that is being read.
 4.  It mints no session id. Minting a UUID at launch and recording it
     with the run would make recovery exact, and was adopted and then
     dropped: once every pane is proposed and confirmed, it buys
