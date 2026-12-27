@@ -25,10 +25,10 @@ core: holder pid=22916 instance=53547b4d…: EOF, live terminals lost=0, expecte
 ```
 
 Ten sessions were open, and **none of them were playbook runs** — they
-were hand-started agents in `opsportal`, `ERP_Django`, `Spotit` and
-`PythonScripts`. The loss is machine-wide and has nothing to do with
-Epics; a recovery scoped to this playbook's runs would have recovered
-none of the ten.
+were hand-started agents in four unrelated repositories, none of them
+this one. The loss is machine-wide and has nothing to do with Epics; a
+recovery scoped to this playbook's runs would have recovered none of
+the ten.
 
 This feature adds **`yngresume`**: a local, machine-wide command that
 offers back the agents a holder's death took, and puts them back in the
