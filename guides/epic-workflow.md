@@ -2197,10 +2197,10 @@ Spaces
 YNGAIPlaybook
   |- YNGAIPlaybook
   `- epic177-yngboardcommand
-ERP_Django
-  |- ERP_Django
-  `- epic-DigitalBooking2026
-  Spotit
+project-a
+  |- project-a
+  `- epic42-checkout-flow
+  project-b
 ```
 
 One header per project, that project's spaces under it, and the
