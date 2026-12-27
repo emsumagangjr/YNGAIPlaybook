@@ -526,31 +526,35 @@ file carries the reasoning and the date.
 | recovering terminals on other machines                          | a repository nobody is watching (R9.2) |
 | treating a clean shutdown as the fix                            | `expected drain` still restores no agents (R1.3) |
 
-## R12 To settle before release
+## R12 Settled before release
 
-These are open measurements, not design questions. Each is settled by
-running it on the machine of the Purpose's log, and its answer recorded
-in `decisions.md` as a dated line. What that machine held is recorded
-in R3.7's fixture, so a measurement made later still has the state it
-was asked about to check itself against.
+These were open measurements, not design questions, and all three were
+made on the machine of the Purpose's log and recorded in
+`decisions.md` as dated lines (2026-12-28). What that machine held is
+recorded in R3.7's fixture. Each answer below is binding on the
+implementation; none of them loosened a rule.
 
-1.  **`hc send` into an idle shell.** A shell terminal reports
-    `status: null` and `turn: 0` (R3.4), so `hc send --if idle`, whose
-    values are `idle` and `working`, may match nothing for a candidate.
-    Settle whether to send unconditionally or to gate on something `hc`
-    does report for a shell, and state the choice in the script's
-    header.
-2.  **`--resume` composing with `--name`.** Both flags exist in 2.1.268.
-    Confirm that a resumed session takes the new display name and keeps
-    its own session id rather than forking a new one — a fork would
-    leave the conversation on disk under two ids and make the next
-    proposal ambiguous.
-3.  **Whether a send reaches a pane whose space is not in front.**
-    `launch.md` selects a space before working in it
-    (`herdr-app do space.select`). If a send needs the space selected,
-    recovering ten spaces would bring each to the front in turn, and
-    R5.1's "print everything first" becomes the only warning the person
-    gets. Settle it before R7.3's ordering is written.
+1.  **`hc send` into an idle shell: `--if idle` matches.** A shell
+    terminal reports `status: null` and `turn: 0` in `hc ls` (R3.4),
+    which suggested `hc send --if idle` — whose values are `idle` and
+    `working` — might match nothing for a candidate. It matches. **The
+    send is therefore gated on `--if idle`** and never fired
+    unconditionally, so a pane that is mid-command refuses the text
+    rather than receiving it behind whatever is running. The script's
+    header states the gate and this reason.
+2.  **`--resume` composes with `--name`.** A resumed session keeps its
+    own id and takes the display name. Nothing forks, so a session is
+    proposed once however many times it has been resumed, and R4 and
+    R5 need no rule for choosing between a session and its fork. R8.1
+    stands as written: the name is passed, and the prompt box, the tab
+    and `/resume` each say which worktree the conversation belongs to.
+3.  **A send reaches a pane whose space is not in front.** No
+    `herdr-app do space.select` is needed first, unlike `launch.md`,
+    which selects a space before working in it. Recovering ten spaces
+    therefore does not bring each to the front in turn: the screen
+    stays where the person left it, and R5.1's printed proposal
+    remains their one view of what is about to happen. R7.3's ordering
+    needs no warning about focus.
 
 ## R13 Vocabulary
 
@@ -627,7 +631,8 @@ was asked about to check itself against.
     R12's three measurements among what was checked — or the release
     waits.
 4.  `decisions.md` beside this file carries the options refused, and
-    gains one dated line per R12 measurement once it is made.
+    one dated line per R12 measurement. All three were made on
+    2026-12-28 and are already there; nothing further is owed to it.
 
 ------------------------------------------------------------------------
 

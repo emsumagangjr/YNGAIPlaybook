@@ -83,3 +83,22 @@ Dated log of options refused, one line of why each.
   the direction that loses agents. Checked against the recording, the
   replacement selects the 25 panes it marks lost and neither the live
   local pane nor the three on the second machine.
+- **2026-12-28** Measured (R12.1): `hc send --if idle` **does** match a
+  lost pane, despite `hc ls` reporting `status: null` and `turn: 0` for
+  a shell. So the send is gated on `--if idle` rather than fired
+  unconditionally, and a pane that is mid-command refuses the text
+  instead of receiving it behind whatever is running. The null status
+  is `hc ls`'s summary of a shell, not the whole of what the server
+  knows.
+- **2026-12-28** Measured (R12.2): `claude --resume <id> --name
+  "<name>"` keeps the session's own id and applies the display name.
+  Nothing forks, so a session is proposed once and only once however
+  many times it has been resumed, and R8.1's reason for passing the
+  name — that the prompt box, the tab and `/resume` each say which
+  worktree the conversation belongs to — holds as written.
+- **2026-12-28** Measured (R12.3): `hc send` reaches a pane whose space
+  is not in front; no `herdr-app do space.select` is needed first.
+  Recovering ten spaces therefore does not bring each to the front in
+  turn, the screen stays where the person left it, and the printed
+  proposal remains their one view of what is about to happen (R5.1,
+  R7.3).
