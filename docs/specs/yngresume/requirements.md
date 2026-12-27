@@ -67,8 +67,8 @@ docs/specs/yngresume/requirements.md          this file
 docs/specs/yngresume/decisions.md             the options refused (already on the branch)
 docs/specs/yngresume/fixtures/                the recorded lost panes R3.4 and R12 are checked against (R3.7)
 GLOSSARY.md                                   candidate terminal, substantive session, proposal (R13)
-guides/epic-workflow.md                       section 27: a lost terminal, why agents do not come back, yngresume (R14)
-README.md, INSTALL.md                         yngresume in the scripts list, the install step, the PATH note (R14)
+guides/epic-workflow.md                       section 27: a lost terminal, why agents do not come back, yngresume; section 25 counts the installed commands (R14)
+README.md, INSTALL.md                         yngresume in the scripts list, the install step, the PATH note, jq on macOS and Linux (R14)
 VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
 ```
 
@@ -471,11 +471,39 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     never calls `yngv`, so nothing about it depends on the viewer. Step
     7 prints its outcome on its own line, and prints it even when the
     viewer line says `skipped`.
+
+    So the copy cannot sit inside the `--skip-viewer` branch, and
+    neither can the two things it needs: making `-BinDir` /
+    `--bin-dir`, and putting that folder on the user PATH. All of
+    those sit outside the branch, which is left holding only `yngv`
+    and `yngboard`'s own copy and `skipped` line. One consequence is
+    worth stating: `--skip-viewer` now creates `-BinDir` /
+    `--bin-dir` and touches the user PATH where before it wrote
+    nothing at all. Where the PATH line names the commands it put
+    there, it names the ones actually installed — `yngresume` alone
+    when the viewer was skipped.
 3.  Step 7 checks for `hc` on PATH. Missing, it is a `warning` naming
     herdr-core and saying `yngresume` is installed but will exit 1 until
     `hc` is there — never a stop, since a machine without herdr has
     nothing for `yngresume` to recover and the rest of the install is
     unaffected.
+
+    `yngorch.sh` checks for `jq` the same way, and warns the same way.
+    `yngresume.sh` reads `hc`'s JSON and Claude Code's sessions with
+    it (R2), so without `jq` it exits 1 exactly as it does without
+    `hc`; no other script here asks `jq` of a macOS or Linux user
+    whose provider is GitHub, so the warning is the only place they
+    would learn of it. `yngorch.ps1` has no such check:
+    `yngresume.ps1` parses JSON with PowerShell's own
+    `ConvertFrom-Json` and never calls `jq`. This is the only line of
+    step 7's `yngresume` block that differs between the two
+    installers, and it differs because the two commands it installs
+    differ. The `hc` warning is word for word the same in both.
+
+    Both warnings are a line apiece, so a machine missing both is told
+    about both, and `yngresume` is installed before either is printed:
+    nothing about a missing tool changes what lands in `-BinDir` /
+    `--bin-dir`.
 4.  The installer's closing summary gains a line for it, beside
     `yngboard`'s: *To bring back agents a reboot lost: `yngresume`*.
 
@@ -557,17 +585,30 @@ was asked about to check itself against.
     and how `yngresume` proposes and confirms.
 2.  `README.md`: `yngresume.ps1 / .sh` in the scripts tree beside `yngv`
     and `yngboard`, and one sentence where the install is described
-    saying `yngorch` puts it on the PATH.
+    saying `yngorch` puts it on the PATH. Its prerequisites table's
+    `jq` row, which today names GitLab and Bitbucket only, also names
+    `yngresume` on macOS and Linux (R10.3).
 3.  `INSTALL.md`: `yngresume` in step 7's description, the note that
     `--skip-viewer` does **not** leave it out and why (R10.2), the `hc`
-    warning (R10.3), and the PATH line that already names where `yngv`
-    and `yngboard` went.
-4.  Everywhere a clean shutdown appears — the guide section, the script
+    and `jq` warnings (R10.3) said plainly to be warnings and not
+    stops, the line saying a macOS or Linux user needs `jq` for
+    `yngresume` whatever their provider, and the PATH line that
+    already names where `yngv` and `yngboard` went, extended to name
+    `yngresume`. Its *Report* step tells the person `yngresume` went
+    there even when they passed `--skip-viewer`, so the agent running
+    the install does not report it as skipped.
+4.  Section 25 of `guides/epic-workflow.md` is the section 27 points
+    at for the install, so it counts three commands in `~/.local/bin`
+    rather than two, and says `--skip-viewer` never leaves out
+    `yngresume`. Section 27's own install sentence says what step 7
+    does and no more: it promised the PATH before step 7 delivered it,
+    and the two are checked against each other whenever either moves.
+5.  Everywhere a clean shutdown appears — the guide section, the script
     header, `README.md` — it is said **plainly** to restore no agents
     (R1.3). Written any other way it will be read as the fix, and the
     person who reads it that way will stop their holder before a reboot
     and lose their agents anyway.
-5.  Nothing in `skills/yngorchestrator/` changes. No step file mentions
+6.  Nothing in `skills/yngorchestrator/` changes. No step file mentions
     `yngresume`, and `SKILL.md`'s `metadata.version` stays at its
     current value (R15.2).
 

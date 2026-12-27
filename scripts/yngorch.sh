@@ -66,11 +66,14 @@
 #      config's issues: value, else origin's repo): labels on GitHub and
 #      GitLab; on Bitbucket, whose API cannot create them, a warning
 #      naming each component and the epic milestone to create by hand.
-#   7. Copy yngv, the file viewer, to <bin-dir>/yngv, and yngboard, which
-#      opens a worktree's run board with it, to <bin-dir>/yngboard (default
-#      ~/.local/bin). Per user, not per project. When that folder is not on
-#      PATH it prints the line to add to your shell's startup file; it edits
-#      none itself.
+#   7. Copy yngv, the file viewer, to <bin-dir>/yngv, yngboard, which opens
+#      a worktree's run board with it, to <bin-dir>/yngboard, and yngresume,
+#      which offers back the agents a holder's death took, to
+#      <bin-dir>/yngresume (default ~/.local/bin). Per user, not per
+#      project. --skip-viewer leaves out yngv and yngboard; it does not
+#      leave out yngresume, which opens nothing in a browser and never
+#      calls yngv. When that folder is not on PATH it prints the line to
+#      add to your shell's startup file; it edits none itself.
 #      With spaces-view: project, also install the grouped Spaces sidebar
 #      into the Herdr app's home: a mod, and a yng-main layout cloned from
 #      the app's own main layout with its Spaces block pointed at that mod
@@ -132,13 +135,18 @@
 #   --skip-labels  do not touch the repository's workflow states (labels, or
 #                  Bitbucket components and milestone).
 #   --skip-viewer  do not install yngv, and so not yngboard either:
-#                  yngboard opens a board with yngv.
-#   --bin-dir      where yngv and yngboard go. Default: ~/.local/bin.
+#                  yngboard opens a board with yngv. yngresume is still
+#                  installed: it opens nothing in a browser and never
+#                  calls yngv.
+#   --bin-dir      where yngv, yngboard and yngresume go.
+#                  Default: ~/.local/bin.
 # Requires: bash, git. For the check and the workflow states, the provider's
 # tool: gh (GitHub) or glab (GitLab) logged in to the host, or curl with
 # BITBUCKET_EMAIL and BITBUCKET_API_TOKEN set (Bitbucket Cloud). The token is
 # never printed or written anywhere. GitLab and Bitbucket also need jq on
-# PATH; GitHub does not.
+# PATH; GitHub does not. Step 7 installs yngresume whatever this install
+# needs, and warns when hc (herdr-core) or jq, which yngresume itself needs,
+# is missing; neither stops the install.
 
 set -euo pipefail
 
@@ -171,6 +179,10 @@ done
 here=$(cd "$(dirname "$0")" && pwd)
 playbook=$(dirname "$here")
 step() { printf '  %-8s %s\n' "$1" "$2"; }
+
+# One of step 7's per-user commands into $2: the .sh, under its bare name and
+# executable, so the name works from any shell.
+install_bin_tool() { cp "$here/$1.sh" "$2/$1"; chmod +x "$2/$1"; }
 
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
@@ -1009,24 +1021,46 @@ else
     else bitbucket_states "$repo"; fi
 fi
 
-# 7. The yngv viewer and the yngboard command, per user (not per project).
-# The two go together: yngboard opens a board with yngv, and finds it beside
-# itself (yngboard R9.8). The person's shell startup file is theirs: when
-# bin_dir is not on PATH, print the line.
+# 7. The yngv viewer, the yngboard command and yngresume, per user (not per
+# project).
+#
+# yngv and yngboard go together: yngboard opens a board with yngv, and finds
+# it beside itself (yngboard R9.8), so --skip-viewer leaves out both. It does
+# not leave out yngresume (yngresume R10.2): yngresume opens nothing in a
+# browser and never calls yngv, so nothing about it depends on the viewer.
+# That is why bin_dir is made, and reported for PATH, outside the
+# skip_viewer branch -- yngresume goes there either way, and its line prints
+# either way.
+#
+# The person's shell startup file is theirs: when bin_dir is not on PATH,
+# print the line.
+mkdir -p "$bin_dir"
+bin_full=$(cd "$bin_dir" && pwd)
+
 if [ "$skip_viewer" = 1 ]; then step skipped "yngv and yngboard (--skip-viewer)"
 else
-    mkdir -p "$bin_dir"
-    for tool in yngv yngboard; do
-        cp "$here/$tool.sh" "$bin_dir/$tool"; chmod +x "$bin_dir/$tool"
-    done
-    bin_full=$(cd "$bin_dir" && pwd)
+    for tool in yngv yngboard; do install_bin_tool "$tool" "$bin_dir"; done
     step copied "yngv, yngboard -> $bin_full/"
-    case ":$PATH:" in
-        *":$bin_full:"*|*":$bin_full/:"*) step kept "$bin_full already on PATH" ;;
-        *) step note "$bin_full is not on PATH; add this line to your shell's startup file (~/.bashrc, ~/.zshrc), then open a new terminal:"
-           printf '             export PATH="%s:$PATH"\n' "$bin_full" ;;
-    esac
 fi
+
+# yngresume, whichever way that went (yngresume R10.2). It needs herdr-core's
+# hc to read this machine's terminals, and jq to read hc's JSON and Claude
+# Code's sessions. A machine without either still installs it: a warning
+# apiece, never a stop (yngresume R10.3), since a machine without herdr has
+# nothing for yngresume to recover and the rest of the install is unaffected.
+install_bin_tool yngresume "$bin_dir"
+step copied "yngresume -> $bin_full/"
+command -v hc >/dev/null 2>&1 || \
+    step warning "hc not found: yngresume is installed, and will exit 1 until herdr-core's hc is on PATH (https://herdr.dev)"
+command -v jq >/dev/null 2>&1 || \
+    step warning "jq not found: yngresume is installed, and will exit 1 until jq is on PATH (it reads hc's JSON and Claude Code's sessions with it)"
+
+# The user PATH, for whichever of the three went into bin_dir.
+case ":$PATH:" in
+    *":$bin_full:"*|*":$bin_full/:"*) step kept "$bin_full already on PATH" ;;
+    *) step note "$bin_full is not on PATH; add this line to your shell's startup file (~/.bashrc, ~/.zshrc), then open a new terminal:"
+       printf '             export PATH="%s:$PATH"\n' "$bin_full" ;;
+esac
 
 # 7b. The grouped Spaces sidebar in the Herdr app (spec R63.4), per user and
 # not per project, when the config says project and the app is installed.
@@ -1129,4 +1163,5 @@ echo "  - Set auto-promote (Gate 1) and your merge rules (Gate 2) in $config"
 echo "  - Anywhere in the project, start Claude Code and run: /yngorchestrator <issue>; each run opens in its own instance"
 echo "  - To pick up a run again: /yngorchestrator continue"
 echo "  - To see where a run has got to, in any worktree: yngboard"
+echo "  - To bring back agents a reboot lost: yngresume"
 echo "  - After creating a new worktree, run this script again to link it."

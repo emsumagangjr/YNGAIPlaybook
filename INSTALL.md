@@ -54,7 +54,7 @@ You need these once per machine:
 |------|-------|
 | Git | `git --version` |
 | Your provider's tool, signed in (only that one) | GitHub: `gh auth status --hostname <host>` · GitLab: `glab auth status --hostname <host>` · Bitbucket: `curl --version`, and the [API token](#bitbucket-api-token) variables set |
-| GitLab and Bitbucket only: `jq` (GitHub's `gh` has `--jq` built in) | `jq --version`; install with `winget install jqlang.jq` (Windows), `brew install jq` (macOS) or `sudo apt install jq` (Linux) |
+| GitLab and Bitbucket only: `jq` (GitHub's `gh` has `--jq` built in). Also `yngresume` on macOS and Linux, whichever the provider | `jq --version`; install with `winget install jqlang.jq` (Windows), `brew install jq` (macOS) or `sudo apt install jq` (Linux) |
 | Claude Code | `claude --version` |
 | Windows only: Developer Mode, for the links | Settings → System → For developers |
 | Optional: the Herdr desktop app or the herdr CLI ([herdr.dev](https://herdr.dev)), so each run opens in a Herdr app space or a herdr workspace instead of a new terminal window | `herdr-app --version` or `herdr --version`; the installer prints which it found, and asks which to use |
@@ -255,17 +255,36 @@ existing folder.
     moves and writes nothing there and warns: report it, naming the
     folders.
 
-    It also installs two commands for the person, in `~/.local/bin`:
-    `yngv`, the file viewer, and `yngboard`, which opens a worktree's
-    run board with it (Windows: `yngv.ps1` and `yngboard.ps1`, each
-    with a `.cmd` shim, with the folder added to their user PATH when
-    missing). `-BinDir <path>` / `--bin-dir <path>` puts both
-    somewhere else. On macOS/Linux a `note` line with an
-    `export PATH=...` line means the folder is not on PATH: give the
-    person that line, and leave their shell startup file alone. When
-    the person wants neither, add `-SkipViewer` / `--skip-viewer`,
-    which leaves out `yngboard` too: `yngboard` opens a board with
-    `yngv`.
+    It also installs three commands for the person, in `~/.local/bin`:
+    `yngv`, the file viewer, `yngboard`, which opens a worktree's run
+    board with it, and `yngresume`, which offers back the agents a
+    reboot, a logout or a herdr-core crash took (Windows: `yngv.ps1`,
+    `yngboard.ps1` and `yngresume.ps1`, each with a `.cmd` shim, with
+    the folder added to their user PATH when missing).
+    `-BinDir <path>` / `--bin-dir <path>` puts all three somewhere
+    else. On macOS/Linux a `note` line with an `export PATH=...` line
+    means the folder is not on PATH: give the person that line, and
+    leave their shell startup file alone. When the person wants no
+    viewer, add `-SkipViewer` / `--skip-viewer`, which leaves out
+    `yngboard` too: `yngboard` opens a board with `yngv`.
+
+    **`-SkipViewer` / `--skip-viewer` does not leave out
+    `yngresume`.** The flag drops `yngv`, and `yngboard` with it,
+    because `yngboard` opens a board *with* `yngv`. `yngresume` opens
+    nothing in a browser and never calls `yngv`, so nothing about it
+    depends on the viewer: it is installed either way, and step 7
+    prints its `copied` line even when the viewer line says `skipped`.
+    Do not report it as skipped.
+
+    `yngresume` needs herdr-core's `hc` to read the machine's
+    terminals, and on macOS and Linux it also needs `jq`, which no
+    other script here asks of them, to read `hc`'s JSON and Claude
+    Code's sessions. Missing, each is a `warning` line saying
+    `yngresume` is installed and will exit 1 until that tool is on
+    PATH — **never a stop**: a machine without herdr has nothing for
+    `yngresume` to recover, and the rest of the install is unaffected.
+    Pass the warning on to the person and carry on; the install has
+    not failed.
 
     **The provider.** When step 2 settled the provider by asking, add
     `-Provider github|gitlab|bitbucket` / `--provider
@@ -322,8 +341,10 @@ existing folder.
 5.  **Report.** Tell the person:
     - The project root, the playbook version (`VERSION`) installed, and
       what the installer created or kept, the issues repo included.
-    - Where `yngv` and `yngboard` went, and whether they must open a
-      new terminal or add the PATH line first.
+    - Where `yngv`, `yngboard` and `yngresume` went, and whether they
+      must open a new terminal or add the PATH line first. With
+      `-SkipViewer` / `--skip-viewer`, `yngresume` still went there;
+      say so, and pass on any `hc` or `jq` warning against it.
     - Which herdr products the installer found (its `found` or `note`
       lines), and the `launcher:` it kept or wrote. Run by you, the
       installer cannot ask, so it prints a `note` instead: ask the
@@ -379,14 +400,19 @@ existing folder.
     ~/.yngaiplaybook/scripts/yngorch.sh             # macOS/Linux
     ```
 
-    It also puts two commands in `~/.local/bin`: `yngv`, the file
-    viewer, and `yngboard`, which opens this worktree's run board with
-    it (*What a run leaves you* below). On Windows it adds that folder
+    It also puts three commands in `~/.local/bin`: `yngv`, the file
+    viewer, `yngboard`, which opens this worktree's run board with it
+    (*What a run leaves you* below), and `yngresume`, which offers back
+    the agents a reboot, a logout or a herdr-core crash took and
+    resumes them into the panes they were taken from (section 27 of the
+    [guide](guides/epic-workflow.md)). On Windows it adds that folder
     to your user PATH; on macOS/Linux it prints the
     `export PATH=...` line to add when the folder is not on PATH. Open a
     new terminal afterwards. `-BinDir <path>` / `--bin-dir <path>` puts
-    both somewhere else. Add `-SkipViewer` / `--skip-viewer` to
-    leave `yngv` out, and `yngboard` with it, and `-IssuesRepo <path>` / `--issues-repo <path>`
+    all three somewhere else. Add `-SkipViewer` / `--skip-viewer` to
+    leave `yngv` out, and `yngboard` with it — it does **not** leave
+    out `yngresume`, which opens nothing in a browser and never calls
+    `yngv` — and `-IssuesRepo <path>` / `--issues-repo <path>`
     (the provider's path, as in `issues:` below) when your issues live
     in a separate repository on the same provider
     ([After installing](#after-installing)). In a terminal, when it finds the Herdr app or herdr, it asks which launcher to use, and when it finds the Herdr app, whether to gather its Spaces sidebar by project (Enter declines); add `-Launcher` / `--launcher <value>` and `-SpacesView` / `--spaces-view <value>` to answer both without being asked.

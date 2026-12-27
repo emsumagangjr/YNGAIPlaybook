@@ -70,9 +70,12 @@
          config's issues: value, else origin's repo): labels on GitHub and
          GitLab; on Bitbucket, whose API cannot create them, a warning
          naming each component and the epic milestone to create by hand.
-      7. Copy yngv, the file viewer, and yngboard, which opens a worktree's
-         run board with it, into -BinDir and put it on your user PATH, only
-         if missing. Per user, not per project.
+      7. Copy yngv, the file viewer, yngboard, which opens a worktree's run
+         board with it, and yngresume, which offers back the agents a
+         holder's death took, into -BinDir and put it on your user PATH,
+         only if missing. Per user, not per project. -SkipViewer leaves out
+         yngv and yngboard; it does not leave out yngresume, which opens
+         nothing in a browser and never calls yngv.
          With spaces-view: project, also install the grouped Spaces sidebar
          into the Herdr app's home: a mod, and a yng-main layout cloned
          from the app's own main layout with its Spaces block pointed at
@@ -150,10 +153,11 @@
 
 .PARAMETER SkipViewer
     Do not install yngv, and so not yngboard either: yngboard opens a board
-    with yngv.
+    with yngv. yngresume is still installed: it opens nothing in a browser
+    and never calls yngv.
 
 .PARAMETER BinDir
-    Where yngv and yngboard go. Default: $HOME\.local\bin.
+    Where yngv, yngboard and yngresume go. Default: $HOME\.local\bin.
 
 .EXAMPLE
     F:\YNGAIPlaybook\scripts\yngorch.ps1
@@ -195,6 +199,16 @@ $ErrorActionPreference = 'Stop'
 $playbook = Split-Path -Parent $PSScriptRoot
 
 function Step([string]$Status, [string]$Text) { Write-Host ("  {0,-8} {1}" -f $Status, $Text) }
+
+# One of step 7's per-user commands into $Dir: the .ps1 beside a .cmd shim,
+# so the name works from cmd.exe and from PowerShell alike. The shim runs the
+# .ps1 next to itself (%~dp0), so a copied pair stays self-contained.
+function Install-BinTool([string]$Tool, [string]$Dir) {
+    Copy-Item -Force (Join-Path $PSScriptRoot "$Tool.ps1") (Join-Path $Dir "$Tool.ps1")
+    Set-Content -Encoding Ascii (Join-Path $Dir "$Tool.cmd") @(
+        '@echo off',
+        "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0$Tool.ps1`" %*")
+}
 
 # The config's top-level <Key>: value (issues, provider, host); '' when
 # absent or empty.
@@ -970,41 +984,55 @@ else {
     else { Set-BitbucketStates $repo }
 }
 
-# 7. The yngv viewer and the yngboard command, per user (not per project):
-# a .ps1 and a .cmd shim each in BinDir, which goes on the user PATH when it
-# is not there yet. The two go together: yngboard opens a board with yngv,
-# and finds it beside itself (yngboard R9.8).
+# 7. The yngv viewer, the yngboard command and yngresume, per user (not per
+# project): a .ps1 and a .cmd shim each in BinDir, which goes on the user
+# PATH when it is not there yet.
+#
+# yngv and yngboard go together: yngboard opens a board with yngv, and finds
+# it beside itself (yngboard R9.8), so -SkipViewer leaves out both. It does
+# not leave out yngresume (yngresume R10.2): yngresume opens nothing in a
+# browser and never calls yngv, so nothing about it depends on the viewer.
+# That is why BinDir is made, and put on PATH, outside the -SkipViewer
+# branch -- yngresume goes there either way, and its line prints either way.
+New-Item -ItemType Directory -Force $BinDir | Out-Null
+
 if ($SkipViewer) { Step 'skipped' 'yngv and yngboard (-SkipViewer)' }
 else {
-    New-Item -ItemType Directory -Force $BinDir | Out-Null
-    foreach ($tool in 'yngv', 'yngboard') {
-        Copy-Item -Force (Join-Path $PSScriptRoot "$tool.ps1") (Join-Path $BinDir "$tool.ps1")
-        Set-Content -Encoding Ascii (Join-Path $BinDir "$tool.cmd") @(
-            '@echo off',
-            "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0$tool.ps1`" %*")
-    }
+    foreach ($tool in 'yngv', 'yngboard') { Install-BinTool $tool $BinDir }
     Step 'copied' "yngv, yngboard -> $BinDir (.ps1 and .cmd each)"
+}
 
-    # Read the raw user PATH so %VAR% entries stay unexpanded, and write it
-    # back with the same registry type.
-    $envKey = Get-Item 'HKCU:\Environment'
-    $rawPath = $envKey.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
-    $full = [IO.Path]::GetFullPath($BinDir).TrimEnd('\')
-    $onPath = @($rawPath, [Environment]::GetEnvironmentVariable('Path', 'Machine')) -split ';' |
-        Where-Object { $_ } |
-        Where-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') -eq $full }
-    if ($onPath) { Step 'kept' "$full already on PATH" }
-    else {
-        $newPath = if ($rawPath) { $rawPath.TrimEnd(';') + ';' + $full } else { $full }
-        Set-ItemProperty 'HKCU:\Environment' -Name Path -Value $newPath -Type ExpandString
-        # Tell running programs (Explorer, new terminals) the environment changed.
-        if (-not ('YngEnv' -as [type])) {
-            Add-Type -Namespace '' -Name YngEnv -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
-        }
-        $r = [UIntPtr]::Zero
-        [void][YngEnv]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$r)
-        Step 'added' "$full to your user PATH (open a new terminal to use yngv and yngboard)"
+# yngresume, whichever way that went (yngresume R10.2). It needs herdr-core's
+# hc to read this machine's terminals, and a machine without herdr has
+# nothing for it to recover, so a missing hc is a warning and never a stop
+# (yngresume R10.3): the rest of the install is unaffected.
+Install-BinTool 'yngresume' $BinDir
+Step 'copied' "yngresume -> $BinDir (.ps1 and .cmd)"
+if (-not (Get-Command hc -ErrorAction SilentlyContinue)) {
+    Step 'warning' "hc not found: yngresume is installed, and will exit 1 until herdr-core's hc is on PATH (https://herdr.dev)"
+}
+
+# The user PATH, for whichever of the three went into BinDir.
+# Read the raw user PATH so %VAR% entries stay unexpanded, and write it
+# back with the same registry type.
+$binTools = if ($SkipViewer) { 'yngresume' } else { 'yngv, yngboard and yngresume' }
+$envKey = Get-Item 'HKCU:\Environment'
+$rawPath = $envKey.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+$full = [IO.Path]::GetFullPath($BinDir).TrimEnd('\')
+$onPath = @($rawPath, [Environment]::GetEnvironmentVariable('Path', 'Machine')) -split ';' |
+    Where-Object { $_ } |
+    Where-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') -eq $full }
+if ($onPath) { Step 'kept' "$full already on PATH" }
+else {
+    $newPath = if ($rawPath) { $rawPath.TrimEnd(';') + ';' + $full } else { $full }
+    Set-ItemProperty 'HKCU:\Environment' -Name Path -Value $newPath -Type ExpandString
+    # Tell running programs (Explorer, new terminals) the environment changed.
+    if (-not ('YngEnv' -as [type])) {
+        Add-Type -Namespace '' -Name YngEnv -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
     }
+    $r = [UIntPtr]::Zero
+    [void][YngEnv]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$r)
+    Step 'added' "$full to your user PATH (open a new terminal to use $binTools)"
 }
 
 # 7b. The grouped Spaces sidebar in the Herdr app (spec R63.4), per user and
@@ -1095,4 +1123,5 @@ Write-Host "  - Set auto-promote (Gate 1) and your merge rules (Gate 2) in $conf
 Write-Host '  - Anywhere in the project, start Claude Code and run: /yngorchestrator <issue>; each run opens in its own instance'
 Write-Host '  - To pick up a run again: /yngorchestrator continue'
 Write-Host '  - To see where a run has got to, in any worktree: yngboard'
+Write-Host '  - To bring back agents a reboot lost: yngresume'
 Write-Host '  - After creating a new worktree, run this script again to link it.'
