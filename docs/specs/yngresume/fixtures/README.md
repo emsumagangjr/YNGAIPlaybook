@@ -79,11 +79,29 @@ copy of it separated from this README still says what it is.
 | R3.4        | the measured table, re-derivable from this file alone |
 | R3.5        | that `agent: claude-code` appears only on panes that are running one |
 | R9.2        | the remote terminals, present and countable, so the "not offered" line can be written against real data |
-| R12.1       | that a shell pane reports `status: null` and `turn: 0`, so `hc send --if idle` has nothing to match |
+| R12.1       | that a shell pane reports `status: null` and `turn: 0`, which is what made it worth measuring whether `hc send --if idle` matches one |
+
+On R12.1, what this file shows is the **question**, not the answer. A
+shell pane reporting `status: null` and `turn: 0` is why `--if idle`
+looked as though it might match nothing. It was measured on the machine
+on 2026-12-28 and it **does** match, so the send is gated on it
+(`../decisions.md`, and R12.1). Nothing in this recording settles that
+either way: `hc ls`'s summary of a shell is not the whole of what the
+server knows.
 
 Each terminal carries a `verdict` block giving `lost_or_live` and the
 reason, so R3.4's table re-derives from the file with no second look
 at the machine.
+
+**`verdict.offered` is not a candidacy signal.** It records whether the
+terminal is one `yngresume` would consider at all — it is `true` for
+every local terminal and `false` for the three on `machine-b`, so it
+mirrors `scope` and R9.2's exclusion and nothing else. It is `true` on
+`t77`, which is **live** and must never be offered a resume. The field
+that says whether R3.3 selects a terminal is
+`verdict.bare_shell_by_r3_3`, and the plain verdict is
+`verdict.lost_or_live`. Nothing in `yngresume` reads any of them: they
+are here so R3.4's table re-derives from the file.
 
 ## What it holds, and what it does not
 
@@ -141,9 +159,13 @@ stop recognising lost panes after an upgrade. R3.8 in
 
 `yngresume` reads this recording instead of the machine when
 `YNGRESUME_RECORDING` names it, so the rule can be re-checked by
-anyone, on any machine, long after this state is gone. Point it at a
-sessions folder holding nothing for these pseudonymous paths — an
-empty folder will do — and both scripts print exactly this:
+anyone, on any machine, long after this state is gone. **A run that
+reads a recording proposes and stops**: it calls `hc` not at all, asks
+nothing and sends nothing (R9.3), so this check is safe to run on a
+machine with live agents on it.
+
+Point it at a sessions folder holding nothing for these pseudonymous
+paths — an empty folder will do — and both scripts print exactly this:
 
 ``` bash
 CLAUDE_CONFIG_DIR=/tmp/no-sessions \
@@ -161,6 +183,19 @@ lost, without `t77`, which is live, and without the three on
 having drifted from the recording. Nothing is sent, `hc` is not called
 at all, and the pane `yngresume` is itself running in is not excluded
 from a recording — a recording is another machine at another moment.
+
+**This recording cannot settle the rule on its own**, because every
+pane in it is Windows, and R3.9's `/` case is a macOS and Linux one: an
+absolute program path begins with `/` there, and the first version of
+the rule read it as an option and selected a **live** pane as lost.
+This file keeps the rewritten rule honest in the direction of *not
+losing lost panes* — 25, still — and a recording of a macOS or Linux
+machine, captured and anonymised the same way, is what would keep it
+honest in the other. Until there is one, R3.9's synthetic argvs stand
+in for it, and they are written out in R3.9 rather than kept here,
+because they are invented and this folder holds recordings.
+emsumagangjr/YNGAIPlaybook#213 carries the gap; it waits on a machine
+losing a holder, not on anyone's time.
 
 ## Re-deriving R3.4's table
 
