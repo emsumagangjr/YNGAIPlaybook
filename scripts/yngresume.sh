@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# yngresume - propose the agents this machine lost.
+# yngresume - bring back the agents this machine lost.
 #
 #   Name:     yngresume.sh
 #   Version:  1.0.0
@@ -22,12 +22,15 @@
 #   Nothing is lost with them - a session outlives the agent that was
 #   reading it - but there is no way back to one except finding its id by
 #   hand, once per space. yngresume finds the panes that lost their agent,
-#   finds the sessions those panes could resume, and prints the proposal.
+#   finds the sessions those panes could resume, prints the whole proposal,
+#   asks about each pane in turn, and types the resume into the panes you
+#   confirmed.
 #
-#   THIS BUILD ONLY LOOKS. It reads hc ls, hc get and Claude Code's
-#   sessions folder, and that is all it does: it sends nothing, starts
-#   nothing, and writes nothing anywhere. Confirming and resuming are the
-#   other half of yngresume.
+#   NOTHING IS SENT UNTIL YOU ANSWER. The whole proposal is printed first,
+#   so you see the scale before deciding anything; then each pane is asked
+#   for separately, in the order proposed, and Enter is no. Nothing is
+#   confirmed in bulk, and with no terminal to ask in it prints the
+#   proposal, says confirming needs a terminal, and sends nothing.
 #
 #   Stopping the holder before a planned restart (hc server stop) makes the
 #   loss deliberate - EOF, expected drain, lost=0 in the core log, against
@@ -47,9 +50,9 @@
 #   An argv is a shell carrying no program when its leader's file name,
 #   without extension and folded for case, is one of pwsh, powershell,
 #   cmd, bash, zsh, sh or fish, and nothing after the leader names a
-#   program: every later element is either an option (it begins with - or
-#   /) or the payload of a command switch (-Command, -c, /c, /k) that
-#   begins with herdr-core's prompt shim,
+#   program: every later element is either an option or the payload of a
+#   command switch (-Command, -c, /c, /k) that begins with herdr-core's
+#   prompt shim,
 #
 #       $global:__hc_prompt
 #
@@ -58,6 +61,13 @@
 #   because the shim is herdr's to change between versions and a literal
 #   match would quietly stop recognising lost panes after an upgrade -
 #   failing in the direction that loses agents.
+#
+#   An option and a cmd switch are two tests, not one character class. A
+#   leading - is an option on every platform. A leading / is a switch only
+#   under a cmd leader and only in a cmd switch's shape (/c, /k, /v:on,
+#   /?), because on macOS and Linux a leading / is an absolute program
+#   path: reading one as an option made a pane running a live agent read
+#   as lost, and a resume would then have been typed into a running agent.
 #
 #   The agent field cannot carry this test: a pane running a live agent
 #   inside a shell reports agent: pwsh.exe and status: null, exactly like
@@ -84,6 +94,49 @@
 #   Any others are listed under it, newest first, at most five, with a
 #   line saying how many more there are.
 #
+#   Where several panes came back on one folder, that folder's sessions
+#   are DEALT OUT: the first pane is offered the largest, the second the
+#   next largest, and a pane the folder has run out of sessions for is
+#   dropped like one whose folder had none. One session is resumed at most
+#   once in a run, because resuming one conversation into several panes
+#   would leave several agents writing to one session file.
+#
+# HOW A CONFIRMED PANE IS RESUMED
+#   The resume is typed into the pane that is already there:
+#
+#       hc send --if idle <address> "claude --resume <id> --name \"<name>\""
+#
+#   It is always hc send and never hc run: the pane survived the holder's
+#   death in the right space on the right folder, and adopting a fresh
+#   terminal would leave the space holding two where one was wanted.
+#
+#   THE SEND IS GATED ON --if idle, and is never fired unconditionally, so
+#   a pane that is mid-command refuses the text rather than receiving it
+#   behind whatever is running. A shell pane reports status: null and
+#   turn: 0 in hc ls, which suggested --if idle might match nothing; it
+#   was measured on 2026-12-28 and it matches (decisions.md, R12.1).
+#
+#   --name carries the pane's space name, escaped for the shell the send
+#   lands in - backtick for pwsh and powershell, doubling for cmd,
+#   backslash for bash, zsh, sh and fish - so the prompt box, the tab and
+#   /resume all say which worktree the conversation belongs to.
+#
+#   Remote Control is OFF unless --remote-control is passed. It makes a
+#   session reachable from outside this machine, nothing on disk records
+#   which runs had it, and guessing it on for ten sessions at once is not
+#   a default. The flag applies to every resume in the run.
+#
+#   One send per confirmed pane, in the order proposed, each followed by
+#   one line. A send that fails is reported with hc's own message and the
+#   run goes on to the next: one failure never stops the others, and a run
+#   with any failure still exits 0. It sends and does not wait.
+#
+#   It never fires by itself - not from yngorch, not from a shell profile,
+#   not from the Herdr app's start, not from the orchestrator. Relaunching
+#   several agents that will then act on repositories is a person's
+#   decision, and the moment it would fire is the moment they are still
+#   logging in.
+#
 # ENVIRONMENT
 #   CLAUDE_CONFIG_DIR   Claude Code's own variable for where it keeps its
 #                       configuration. Set, sessions are read from
@@ -96,7 +149,10 @@
 #                       can be checked against a recorded machine whose
 #                       state cannot be made again; it is read, never
 #                       written, and hc is not called at all while it is
-#                       set.
+#                       set. A recording is another machine at another
+#                       moment, so a run that reads one PROPOSES AND
+#                       STOPS: it asks nothing and sends nothing, and the
+#                       addresses in it are never sent to.
 #
 # REQUIREMENTS
 #   - bash 3.2+ (the macOS default is fine), jq, sed, grep, head, tail.
@@ -110,19 +166,28 @@
 #   with ~/.local/bin on PATH.
 #
 # RUN
-#   yngresume       print the proposal
-#   yngresume -h    show this help
+#   yngresume                   propose, ask, and resume what is confirmed
+#   yngresume --remote-control  the same, with Remote Control on
+#   yngresume -h                show this help
+#
+#   The answers are y to resume, n to skip, q to stop asking and resume
+#   what was already confirmed, and a number to pick a different session
+#   from that pane's list. ENTER IS N: a default of yes would make a
+#   held-down Enter relaunch every agent on the machine. An answer it does
+#   not recognise asks the same pane again, so a question is never skipped
+#   past.
 #
 #   It takes no positional argument, runs from any folder, and may be run
 #   again at any time: a pane that holds a live agent is no longer a
 #   candidate, so a second run proposes only what is still lost.
 #
 # EXIT
-#   0  the proposal was printed
+#   0  the proposal was printed, and every confirmed resume was sent -
+#      including when nothing was confirmed, and when a send failed
 #   0  nothing was lost: one line saying so
 #   1  hc is not on PATH, its server is not running, jq is not on PATH,
 #      or the sessions folder does not exist
-#   2  an argument was given; yngresume takes none
+#   2  an argument it does not take
 
 set -u
 
@@ -136,9 +201,14 @@ die() {
     exit "$2"
 }
 
+# R8.3: Remote Control is off unless the flag is passed, and the flag then
+# applies to every resume in the run, not to one candidate.
+remote_control=0
+
 while [ $# -gt 0 ]; do
     case "$1" in
         -h|--help) usage; exit 0 ;;
+        --remote-control) remote_control=1; shift ;;
         *) printf 'yngresume: takes no argument, and was given: %s\n' "$1" >&2
            usage >&2
            exit 2 ;;
@@ -217,17 +287,28 @@ fi
 # payload of a command switch is herdr-core's prompt shim when it begins
 # with one of the prefixes below: the shim is herdr's to change between
 # versions, so it is matched by prefix and never in full.
+#
+# An option and a cmd switch are two tests, not one character class. A
+# leading - is an option on every platform; a leading / is a switch only
+# under a cmd leader and only in a cmd switch's shape (/c, /k, /v:on, /?).
+# On macOS and Linux a leading / is an absolute program path, so reading
+# one as an option made a pane running a live agent read as lost - which
+# is what R3.4 exists to prevent, and what the send below would have typed
+# a resume into.
 JQ_CANDIDATES='
   def leaf: sub("^.*[\\\\/]"; "");
   def stem: leaf | sub("\\.[^.]*$"; "") | ascii_downcase;
   def is_shell: . as $x | ["pwsh","powershell","cmd","bash","zsh","sh","fish"] | index($x) != null;
   def is_shim: . as $p | any(["$global:__hc_prompt"][]; . as $q | $p | startswith($q));
+  def is_cmd_switch: test("^/[A-Za-z?]([:=][A-Za-z0-9]+)?$");
   def carries_program:
     . as $argv
+    | (($argv[0] | stem) == "cmd") as $cmd
     | any(range(1; ($argv | length));
           . as $i
           | $argv[$i] as $element
-          | if ($element | test("^[-/]")) then false
+          | if ($element | startswith("-")) then false
+            elif ($cmd and ($element | is_cmd_switch)) then false
             elif ($argv[$i - 1] | test("^(-Command|-c|/c|/k)$"; "i")) then (($element | is_shim) | not)
             else true end);
   def lost_its_program:
@@ -248,7 +329,8 @@ JQ_CANDIDATES='
     ([ $all[] | select(.address | test("/")) | (.address | sub("/.*$"; "")) ]
      | group_by(.) | .[] | ["remote", .[0], (length | tostring)] | join("\t")),
     ($candidates[]
-     | ["cand", .address, space_of, .cwd, (.cwd | gsub("\\\\"; "/") | ascii_downcase)]
+     | ["cand", .address, space_of, .cwd, (.cwd | gsub("\\\\"; "/") | ascii_downcase),
+        (.argv[0] | stem)]
      | join("\t"))'
 
 # jq is a native program on Windows, where it ends its lines with a
@@ -348,10 +430,19 @@ file_cwd() {
 
 # One line for a session whose folder is already confirmed, and nothing at
 # all when it is a stub:
-#   <size><tab><timestamp><tab><short id><tab><branch><tab><opening line>
+#   <size><tab><timestamp><tab><short id><tab><id><tab><branch><tab><opening>
 emit_session() {
     local file=$1
     local verdicts opening branch size stamp id
+    id=${file##*/}
+    id=${id%.jsonl}
+    # The id goes into a command typed at a shell prompt, so a file name
+    # that is not one of Claude Code's session ids is dropped rather than
+    # passed on. Every session id is a UUID; nothing else is accepted.
+    case "$id" in
+        ''|-*) return 0 ;;
+        *[!0-9A-Za-z._-]*) return 0 ;;
+    esac
     # The head is the first two hundred records, and of those only the
     # user ones are read: Claude Code writes one compact record per line,
     # so a line with no user record in it can be passed over without
@@ -371,13 +462,19 @@ emit_session() {
     branch=${branch#\"gitBranch\":\"}
     branch=${branch%\"}
     size=$(wc -c < "$file" | tr -d ' ')
-    stamp=$(grep -oE '"timestamp":"[^"]*"' "$file" 2>/dev/null | tail -1) || stamp=""
+    # The last record's timestamp comes out of a bounded tail, not out of
+    # the whole file: a session in daily use runs to megabytes, and reading
+    # every one of them end to end cost 96 s on a 110-file tree. The window
+    # holds the last record of any session Claude Code writes; a file whose
+    # last record somehow sits outside it falls back to the whole file.
+    stamp=$(tail -c 65536 "$file" 2>/dev/null | grep -oE '"timestamp":"[^"]*"' | tail -1) || stamp=""
+    if [ -z "$stamp" ]; then
+        stamp=$(grep -oE '"timestamp":"[^"]*"' "$file" 2>/dev/null | tail -1) || stamp=""
+    fi
     stamp=${stamp#\"timestamp\":\"}
     stamp=${stamp%\"}
     [ -n "$stamp" ] || stamp="-"
-    id=${file##*/}
-    id=${id%.jsonl}
-    printf '%s\t%s\t%s\t%s\t%s\n' "$size" "$stamp" "${id:0:8}" "$branch" "$opening"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$size" "$stamp" "${id:0:8}" "$id" "$branch" "$opening"
 }
 
 # Every session on this machine against the folder it records, read once
@@ -424,25 +521,30 @@ sessions_for() {
     done)
 }
 
-# A folder's sessions are read once, however many panes came back on it.
+# A folder's sessions are read once, however many panes came back on it,
+# and each folder keeps a count of how many of its sessions have been dealt
+# out to panes already (R5.3).
 cache_count=0
-cache_value() {   # cache_value KEY  -> prints the cached value, or fails
+cache_slot() {   # cache_slot KEY  -> prints the slot holding KEY, or fails
     local at=1
     local key
     while [ "$at" -le "$cache_count" ]; do
         eval "key=\$cache_key_$at"
         if [ "$key" = "$1" ]; then
-            eval "printf '%s' \"\$cache_val_$at\""
+            printf '%s' "$at"
             return 0
         fi
         at=$((at + 1))
     done
     return 1
 }
-cache_put() {
+CACHE_SLOT=0
+cache_put() {   # cache_put KEY VALUE  -> the new slot, in CACHE_SLOT
     cache_count=$((cache_count + 1))
     eval "cache_key_$cache_count=\$1"
     eval "cache_val_$cache_count=\$2"
+    eval "cache_dealt_$cache_count=0"
+    CACHE_SLOT=$cache_count
 }
 
 # ------------------------------------------------------------------ sizes
@@ -466,6 +568,9 @@ human_size() {
 }
 
 # ---------------------------------------------------------- the proposal
+# Rows are ordered by folder and then by address, so the panes that came
+# back on one worktree sit together - which is also what lets a folder's
+# sessions be dealt out across them in the order they are shown.
 proposal=""
 proposed_count=0
 
@@ -476,23 +581,49 @@ while IFS= read -r candidate; do
     space=${rest%%$tab*}
     rest=${rest#*$tab}
     cwd=${rest%%$tab*}
+    rest=${rest#*$tab}
+    rest=${rest#*$tab}
+    shell=${rest%%$tab*}
 
-    if ! sessions=$(cache_value "$cwd"); then
+    # Keyed on the folder as R4.3 normalises it, not on the cwd as hc
+    # spelled it, so two panes that name one folder two ways share its
+    # sessions and its deal rather than each being dealt the largest.
+    folder=$(norm_path "$cwd")
+    if ! slot=$(cache_slot "$folder"); then
         sessions_for "$cwd"
-        sessions=$SESSIONS_OUT
-        cache_put "$cwd" "$sessions"
+        cache_put "$folder" "$SESSIONS_OUT"
+        slot=$CACHE_SLOT
     fi
+    eval "sessions=\$cache_val_$slot"
+    eval "dealt=\$cache_dealt_$slot"
     sessions=$(printf '%s' "$sessions" | grep -v '^$') || sessions=""
     [ -n "$sessions" ] || continue
 
+    # R5.3, and the shared-folder rule: largest substantive first, and the
+    # k-th pane on a folder takes the k-th of them, so one session is never
+    # proposed to two panes. A pane the folder has run out of sessions for
+    # is dropped, like one whose folder had none at all (R4.5).
     ordered=$(printf '%s\n' "$sessions" | LC_ALL=C sort -t"$tab" -k1,1nr -k3,3r)
-    proposed=$(printf '%s\n' "$ordered" | sed -n 1p)
-    others=$(printf '%s\n' "$ordered" | sed '1d' | LC_ALL=C sort -t"$tab" -k2,2r -k3,3r)
+    take=$((dealt + 1))
+    proposed=$(printf '%s\n' "$ordered" | sed -n "${take}p")
+    [ -n "$proposed" ] || continue
+    eval "cache_dealt_$slot=\$take"
+
+    # R5.4: the folder's other conversations, newest first, so a person who
+    # recognises one can pick it by number.
+    others=$(printf '%s\n' "$ordered" | sed "${take}d" | LC_ALL=C sort -t"$tab" -k2,2r -k3,3r)
+    shown=$(printf '%s\n' "$proposed" "$others" | grep -v '^$' | sed -n '1,6p')
 
     proposed_count=$((proposed_count + 1))
+    eval "row_space_$proposed_count=\$space"
+    eval "row_address_$proposed_count=\$address"
+    eval "row_shell_$proposed_count=\$shell"
+    eval "row_sessions_$proposed_count=\$shown"
+
     block=$(
         printf '%-49s  %s\n' "$space" "$address"
         branch=${proposed#*$tab}
+        branch=${branch#*$tab}
         branch=${branch#*$tab}
         branch=${branch#*$tab}
         branch=${branch%%$tab*}
@@ -502,15 +633,13 @@ while IFS= read -r candidate; do
             printf '  %s\n' "$cwd"
         fi
         number=1
-        printf '%s\n' "$proposed" "$others" | grep -v '^$' | while IFS= read -r session; do
-            if [ "$number" -gt 6 ]; then
-                break
-            fi
+        printf '%s\n' "$shown" | grep -v '^$' | while IFS= read -r session; do
             size=${session%%$tab*}
             field=${session#*$tab}
             stamp=${field%%$tab*}
             field=${field#*$tab}
             short=${field%%$tab*}
+            field=${field#*$tab}
             field=${field#*$tab}
             opening=${field#*$tab}
             printf '  [%s] %s  %s  %s  "%s"\n' \
@@ -568,5 +697,154 @@ printf 'yngresume: %s of %s local terminals lost their program; %s have a sessio
     "$lost_count" "$local_count" "$proposed_count"
 printf '%s' "$proposal"
 remote_line
-printf 'yngresume: nothing was sent - confirming and resuming are the other half of yngresume\n'
+
+# --------------------------------------------------------------- the name
+# R8.2: the name is escaped for the shell the send lands in, which is the
+# pane's own shell and not the one yngresume is running in.
+escape_name() {   # escape_name NAME SHELL-STEM
+    case "$2" in
+        pwsh|powershell)
+            printf '%s' "$1" | sed 's/`/``/g; s/"/`"/g; s/\$/`$/g' ;;
+        cmd)
+            printf '%s' "$1" | sed 's/"/""/g' ;;
+        *)
+            printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\$/\\$/g; s/`/\\`/g' ;;
+    esac
+}
+
+# ------------------------------------------------------------ confirming
+# R9.3: a recording is another machine at another moment. Its addresses
+# are not this machine's, so a run that read one proposes and stops, and
+# hc stays uncalled for the whole run.
+if [ -n "${YNGRESUME_RECORDING:-}" ]; then
+    printf 'yngresume: a recording was read, not this machine - nothing was asked and nothing was sent\n'
+    exit 0
+fi
+
+# R6.5: with no terminal to ask in it never falls back to resuming unasked.
+if [ ! -t 0 ]; then
+    printf 'yngresume: confirming needs a terminal - nothing was sent\n'
+    exit 0
+fi
+
+confirmed_count=0
+stopped=0
+row=1
+while [ "$row" -le "$proposed_count" ] && [ "$stopped" -eq 0 ]; do
+    eval "space=\$row_space_$row"
+    eval "address=\$row_address_$row"
+    eval "shell=\$row_shell_$row"
+    eval "list=\$row_sessions_$row"
+    choices=$(printf '%s\n' "$list" | grep -c '^..*$')
+
+    while :; do
+        line=$(printf '%s\n' "$list" | sed -n 1p)
+        field=${line#*$tab}
+        field=${field#*$tab}
+        short=${field%%$tab*}
+        if [ "$choices" -gt 1 ]; then
+            printf 'yngresume: resume %s in %s with [1] %s? [y/N/1-%s/q] ' \
+                "$space" "$address" "$short" "$choices"
+        else
+            printf 'yngresume: resume %s in %s with [1] %s? [y/N/q] ' \
+                "$space" "$address" "$short"
+        fi
+        # No terminal left to read from is the same answer as q: stop
+        # asking, and resume what was already confirmed.
+        if IFS= read -r answer; then
+            :
+        else
+            answer=q
+            printf '\n'
+        fi
+        answer=$(printf '%s' "$answer" | tr -d '[:space:]' | tr 'A-Z' 'a-z')
+
+        pick=0
+        case "$answer" in
+            ''|n)  break ;;
+            y)     pick=1 ;;
+            q)     stopped=1; break ;;
+            *[!0-9]*) pick=0 ;;
+            *)     if [ "$answer" -ge 1 ] && [ "$answer" -le "$choices" ]; then
+                       pick=$answer
+                   fi ;;
+        esac
+        # R6.4: anything else asks the same pane again.
+        if [ "$pick" -eq 0 ]; then
+            printf 'yngresume: answer y, n, q, or a number from 1 to %s\n' "$choices"
+            continue
+        fi
+
+        line=$(printf '%s\n' "$list" | sed -n "${pick}p")
+        field=${line#*$tab}
+        field=${field#*$tab}
+        short=${field%%$tab*}
+        field=${field#*$tab}
+        id=${field%%$tab*}
+
+        # One session is resumed at most once in a run: two agents reading
+        # one session file is the thing dealing a folder's sessions out
+        # across its panes exists to prevent, and a number can still reach
+        # a session an earlier pane took.
+        taken=0
+        at=1
+        while [ "$at" -le "$confirmed_count" ]; do
+            eval "already=\$conf_id_$at"
+            if [ "$already" = "$id" ]; then
+                eval "where=\$conf_address_$at"
+                printf 'yngresume: %s is already being resumed in %s - pick another\n' "$short" "$where"
+                taken=1
+                break
+            fi
+            at=$((at + 1))
+        done
+        [ "$taken" -eq 0 ] || continue
+
+        confirmed_count=$((confirmed_count + 1))
+        eval "conf_space_$confirmed_count=\$space"
+        eval "conf_address_$confirmed_count=\$address"
+        eval "conf_shell_$confirmed_count=\$shell"
+        eval "conf_short_$confirmed_count=\$short"
+        eval "conf_id_$confirmed_count=\$id"
+        break
+    done
+    row=$((row + 1))
+done
+
+if [ "$confirmed_count" -eq 0 ]; then
+    printf 'yngresume: nothing was confirmed - nothing was sent\n'
+    exit 0
+fi
+
+# -------------------------------------------------------------- resuming
+# R7: one hc send per confirmed pane, in the order proposed, into the pane
+# that is already there. The send is gated on --if idle (R12.1), so a pane
+# that is mid-command refuses the text rather than receiving it behind
+# whatever is running, and it never waits for the turn it starts (R7.5).
+printf '\n'
+at=1
+while [ "$at" -le "$confirmed_count" ]; do
+    eval "space=\$conf_space_$at"
+    eval "address=\$conf_address_$at"
+    eval "shell=\$conf_shell_$at"
+    eval "short=\$conf_short_$at"
+    eval "id=\$conf_id_$at"
+
+    name=$(escape_name "$space" "$shell")
+    text="claude --resume $id --name \"$name\""
+    if [ "$remote_control" -eq 1 ]; then
+        text="$text --remote-control \"$name\""
+    fi
+
+    # R7.4: a send that fails is reported with hc's own message and the
+    # run goes on to the next; one failure never stops the others.
+    if told=$(hc send --if idle "$address" "$text" 2>&1); then
+        printf 'yngresume: resumed %s  %s  %s\n' "$space" "$address" "$short"
+    else
+        told=$(printf '%s' "$told" | tr '\n' ' ' | sed 's/  */ /g; s/ *$//')
+        [ -n "$told" ] || told="hc said nothing"
+        printf 'yngresume: not resumed %s  %s  %s: %s\n' "$space" "$address" "$short" "$told"
+    fi
+    at=$((at + 1))
+done
 exit 0

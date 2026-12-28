@@ -47,7 +47,7 @@ panes they were taken from.
         │
         ├─ ask, one pane at a time, default no  (R6)
         │
-        └─ hc send <address> "claude --resume <id> --name …"  into the pane already there  (R7)
+        └─ hc send --if idle <address> "claude --resume <id> --name …"  into the pane already there  (R7)
 ```
 
 It is **not** an orchestrator command. Machine-wide recovery is not the
@@ -108,9 +108,10 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     | `--remote-control` (`-RemoteControl`)   | resume with Remote Control on (R8.3) |
 
     Anything else is refused with the usage on standard error, before
-    anything is read, and exits 2. `--remote-control` arrives with the
-    resuming half (R6–R8); until then it is a flag `yngresume` does not
-    take and is refused like any other.
+    anything is read, and exits 2. `yngresume.ps1` takes
+    `--remote-control` as well as `-RemoteControl`, because the
+    `yngresume.cmd` shim passes its words through untouched and the pair
+    is then spelled the same way from either shell (R2.1).
 3.  Exit codes:
 
     | Code | When |
@@ -159,9 +160,9 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
       extension and folded for case, is one of `pwsh`, `powershell`,
       `cmd`, `bash`, `zsh`, `sh`, `fish`;
     - **nothing after the leader names a program**: every later element
-      is either an **option** — it begins with `-` or `/` — or the
-      **payload** of a command switch (`-Command`, `-c`, `/c`, `/k`)
-      that begins with one of herdr-core's prompt shim prefixes:
+      is either an **option** (R3.9) or the **payload** of a command
+      switch (`-Command`, `-c`, `/c`, `/k`) that begins with one of
+      herdr-core's prompt shim prefixes:
 
       | Prefix                | Shell      | Recorded in                 |
       |-----------------------|------------|-----------------------------|
@@ -263,6 +264,32 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     marks lost and nothing else**: not the live local pane (`t77`), and
     not the three on `machine-b`. That check is repeated by running
     `yngresume` against the recording, as the fixture's README says.
+9.  **An option and a cmd switch are two tests, not one character
+    class.** R3.3's *option* reads:
+
+    | Element begins with | Is an option when |
+    |---------------------|-------------------|
+    | `-`                 | always — every shell in R3.3's list spells its options this way |
+    | `/`                  | the leader is `cmd`, **and** the element has a cmd switch's shape: `/` then one letter or `?`, optionally `:` or `=` and more — `/c`, `/k`, `/q`, `/?`, `/v:on` |
+
+    Anything else beginning with `/` **names a program**. The first
+    version of this rule read "it begins with `-` or `/`" and was
+    written on Windows, where `/c` and `/k` are how `cmd` spells a
+    switch. On macOS and Linux a leading `/` is an **absolute program
+    path**, so a pane whose argv names its program that way —
+    `/bin/bash -l /usr/local/bin/run.sh` — read as carrying no program
+    and a **live agent was selected as lost**. R3.4 exists to stop
+    exactly that, and while `yngresume` only printed a proposal the
+    fault only mis-printed; with R7 it becomes a resume typed into a
+    running agent.
+
+    Checked both ways, as R3.8's rule is: against the recording, where
+    the rewritten test still selects **the 25 panes it marks lost and
+    nothing else**; and against synthetic argvs, where
+    `/bin/bash -l /usr/local/bin/run.sh`, `/bin/sh -c /usr/bin/claude`
+    and `cmd.exe /c "claude --name x"` read as **live**, while
+    `/bin/bash`, `/usr/bin/zsh -i`, `/opt/homebrew/bin/fish` and
+    `cmd.exe /k` read as **lost**.
 
 ## R4 Which sessions a candidate has
 
@@ -287,6 +314,16 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     for both, so the scan stays cheap across files of any size, and the
     fallback reads each file's head once for the whole run rather than
     once per candidate.
+
+    **Nothing reads a session end to end.** The one field that is not in
+    the head is R5.2's date, which is the *last* record's: it is read
+    from a bounded **tail** — the file's last 64 KB — so it costs a seek
+    and one read whatever the session's size. The first version read
+    every line of every session to find it, which cost **96 s on a
+    110-file tree** and defeated this rule in the one place a person
+    would notice. A file whose last record somehow falls outside the
+    window falls back to a whole-file scan, so the window is a cost
+    bound and never a correctness one.
 3.  Paths are compared after normalising separators, a trailing
     separator, and, for a drive-rooted path, case — the same
     normalisation `launch.md` applies when it matches a lock's worktree
@@ -308,7 +345,15 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
 5.  A candidate with no substantive session is **dropped**, not shown.
     After the 2026-12-17 loss all 25 local terminals were bare shells,
     including the ones that are meant to be shells; offering them all
-    turns the confirm step into something to click through.
+    turns the confirm step into something to click through. A candidate
+    left with no session of its own once its folder's sessions have been
+    dealt out (R5.3) is dropped the same way and for the same reason.
+6.  A session's **id is its file name**, and that id is typed at a shell
+    prompt (R7.1). A file under the sessions folder whose name is not
+    one of Claude Code's session ids — anything outside
+    `[0-9A-Za-z][0-9A-Za-z._-]*` — is **dropped rather than passed on**.
+    Every session id is a UUID, so nothing a person would want is lost,
+    and nothing that is not an id reaches a command line.
 
 ## R5 The proposal
 
@@ -343,6 +388,23 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
 3.  The session proposed is the **largest substantive** one for that
     folder, not the newest, for the reason R4.4 measures. Recency is
     shown, never obeyed.
+
+    **Where several panes came back on one folder, its sessions are
+    dealt out.** Rows are ordered so that a folder's panes sit together
+    (R5.6), and the k-th of them is proposed the k-th largest of that
+    folder's substantive sessions: the first pane the largest, the
+    second the next, and so on. A pane the folder has run out of
+    sessions for is dropped (R4.5).
+
+    Five panes shared one folder in R3.7's recording, and proposing one
+    session to all five would have offered to resume **one conversation
+    into five panes** — five agents appending to one session file. The
+    alternatives were refused: asking once per folder breaks R6.1's one
+    question per pane, and leaving it for the person to skip makes the
+    safe answer the one that takes the most work. Dealing keeps one
+    question per pane, keeps every row truthful before a single question
+    is asked (R5.1), and makes the common case — one pane per worktree —
+    identical to what it was.
 4.  A folder with more than one substantive session lists the others
     under the proposed one, numbered `[2]`, `[3]`, …, newest first, so a
     person who recognises a different conversation can choose it (R6.3).
@@ -361,9 +423,21 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     and "nothing can be brought back". R9.2's line still follows it
     where there are terminals on another machine.
 6.  Rows are ordered by folder, so several panes on one worktree sit
-    together; panes on the same folder are then ordered by address. The
-    order is taken on the folder with separators and case folded, so
+    together — which is also what lets R5.3 deal a folder's sessions out
+    across them; panes on the same folder are then ordered by address.
+    The order is taken on the folder with separators and case folded, so
     the two scripts order alike.
+
+    R2.1's *message for message* is a test the pair keeps failing in
+    small ways, so the three places their languages differ by default
+    are named here and each is made to match the other:
+
+    | Where | `yngresume.sh` | `yngresume.ps1` must |
+    |-------|----------------|----------------------|
+    | the ordering key's case folding | `ascii_downcase`: `A`–`Z` and nothing else | fold ASCII only, not `ToLowerInvariant`, which folds the whole of Unicode |
+    | the opening line's 70-character trim | jq counts **codepoints** | count codepoints, not .NET's UTF-16 code units, which also risks cutting a surrogate pair in half |
+    | the bytes written out | UTF-8 | set its output encoding to UTF-8; Windows PowerShell writes the OEM code page, which turns the `·` in every space name this playbook builds into another character |
+    | comparing one path with another | case-sensitive, R4.3 having already folded the only shape whose case does not matter | compare case-sensitively, and key its maps ordinally; both of PowerShell's defaults fold case |
 
 ## R6 Confirming, one at a time
 
@@ -376,6 +450,13 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     machine, which is the thing R9.1 exists to prevent.
 3.  A number picks a different session from that row's list (R5.4) and
     confirms it in one answer.
+
+    **One session is resumed at most once in a run.** A row's list is
+    the folder's, so a number can still reach a session that dealing
+    (R5.3) gave to another pane. One that was already confirmed is
+    refused, with a line naming the pane holding it, and **the same
+    candidate is asked again** — R6.4's shape, for the reason R5.3
+    gives.
 4.  An unrecognised answer re-asks the same candidate. The question is
     never skipped past.
 5.  With no terminal to ask in — standard input is not a terminal — it
@@ -389,8 +470,18 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     pane:
 
     ``` bash
-    hc send <address> "claude --resume <session id> --name \"<name>\""
+    hc send --if idle <address> "claude --resume <session id> --name \"<name>\""
     ```
+
+    **The send is gated on `--if idle` and is never fired
+    unconditionally** (R12.1), so a pane that is mid-command refuses the
+    text rather than receiving it behind whatever is running. A pane
+    that refuses is R7.4's case: reported, and the run goes on.
+
+    Every candidate is asked about before anything is sent: the answers
+    are collected first and the sends follow, in the order proposed, so
+    `q` has a plain meaning (R6.2) and no pane is written to while the
+    person is still answering about another.
 
 2.  It is **always `hc send`, never `hc run`**. The pane survived the
     holder's death in the right space and the right folder; adopting a
@@ -417,6 +508,21 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     lands in. The names this playbook creates
     (`YNGAIPlaybook · epic198-yngresume`) contain neither, but a space
     renamed by hand may.
+
+    **The shell the send lands in is the pane's own**, read from its
+    argv leader (R3.3) — not the shell `yngresume` happens to be running
+    in, since either script can meet either kind of pane:
+
+    | Pane's shell            | Escape character | Escaped |
+    |-------------------------|------------------|---------|
+    | `pwsh`, `powershell`    | backtick         | `` ` ``, `"`, `$` |
+    | `cmd`                   | doubling         | `"` |
+    | `bash`, `zsh`, `sh`, `fish` | backslash    | `\`, `"`, `$`, `` ` `` |
+
+    `$` and the backtick are escaped beside `"` and `\` because the pane
+    is at a **prompt**: text typed there is read by a live shell, and an
+    unescaped `$` in a space name would expand instead of naming the
+    worktree.
 3.  **Remote Control is off unless `--remote-control` is passed.** It
     makes a session reachable from outside the machine; nothing on disk
     records which runs had it, and guessing it on for ten sessions at
@@ -443,14 +549,20 @@ VERSION, CHANGELOG.md, guide header           1.22.0 (R15)
     only about local, live panes, so nothing on another machine is so
     much as inspected.
 3.  **It writes no state.** No config key, no run log line, no file of
-    its own, nothing under `.yngaiplaybook/`. It reads `hc ls`, `hc get`
-    and the sessions folder, and its only write of any kind is
-    `hc send` (R7.1). Until the resuming half lands, there is no write
-    at all: the proposing half prints the proposal, says in one line
-    that nothing was sent, and stops. Reading a recording instead of
-    the machine (`YNGRESUME_RECORDING`, R3.7) reads a file and calls
-    `hc` not at all, and the pane `yngresume` runs in is excluded only
-    when it is this machine that is being read.
+    its own, no temporary file, nothing under `.yngaiplaybook/`. It
+    reads `hc ls`, `hc get` and the sessions folder, and its only write
+    of any kind is `hc send` (R7.1).
+
+    **A run that reads a recording proposes and stops.** Reading a
+    recording instead of the machine (`YNGRESUME_RECORDING`, R3.7) is a
+    read of a file, and `hc` is not called at all while it is set —
+    which has to go on holding once there is a send. A recording is
+    another machine at another moment, so its addresses are not this
+    machine's: a run that read one prints the proposal, says so in one
+    line, asks nothing and sends nothing. That keeps R3.3's check
+    runnable by anyone, on any machine, with no pane on theirs at risk.
+    The pane `yngresume` runs in is likewise excluded only when it is
+    this machine that is being read.
 4.  It mints no session id. Minting a UUID at launch and recording it
     with the run would make recovery exact, and was adopted and then
     dropped: once every pane is proposed and confirmed, it buys

@@ -2416,13 +2416,22 @@ What it does, in order:
     terminal to ask in it prints the proposal, says that confirming
     needs a terminal, and sends nothing.
 5.  **Resumes into the pane that is already there**, by typing the
-    command into it (`hc send <address> "claude --resume <id> --name
-    …"`) rather than opening a new one — the pane already survived in
-    the right space on the right folder, and adopting a fresh terminal
-    would leave the space holding two where one was wanted. The name
-    is the space's own, so the tab, the prompt box and `/resume` go on
-    saying which worktree the conversation belongs to. Remote Control
-    stays off unless you pass `--remote-control`.
+    command into it (`hc send --if idle <address> "claude --resume <id>
+    --name …"`) rather than opening a new one — the pane already
+    survived in the right space on the right folder, and adopting a
+    fresh terminal would leave the space holding two where one was
+    wanted. The send is gated on `--if idle`, so a pane that is
+    mid-command refuses the text instead of receiving it behind
+    whatever is running; a refusal is reported and the run goes on to
+    the next pane. The name is the space's own, so the tab, the prompt
+    box and `/resume` go on saying which worktree the conversation
+    belongs to. Remote Control stays off unless you pass
+    `--remote-control`.
+
+    Where several panes came back on one folder, that folder's
+    conversations are dealt out across them — the first pane the
+    largest, the second the next — so one conversation is never
+    resumed into two panes at once.
 
 **It never fires by itself.** Not from `yngorch`, not from a shell
 profile, not from the Herdr app's start, not from the orchestrator.

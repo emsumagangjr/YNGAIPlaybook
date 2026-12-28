@@ -102,3 +102,30 @@ Dated log of options refused, one line of why each.
   turn, the screen stays where the person left it, and the printed
   proposal remains their one view of what is about to happen (R5.1,
   R7.3).
+- **2026-12-28** Adopted (R5.3): where several panes came back on one
+  folder, that folder's sessions are **dealt out** across them — the
+  first pane the largest, the second the next — and a pane the folder
+  has run out of sessions for is dropped. Five panes shared one folder
+  in the recording, and proposing one session to all five offered to
+  resume one conversation into five panes: five agents appending to one
+  session file. Refused instead: **one question per folder**, which
+  breaks R6.1's one question per pane; and **leaving it for the person
+  to skip**, which makes the safe answer the one that takes the most
+  work, on the step where a tired person is answering twenty-five
+  questions. A number can still reach a session dealt to another pane
+  (R5.4 lists the folder's, not the pane's), so a session already
+  confirmed is refused and the same pane asked again (R6.3).
+- **2026-12-28** Adopted (R9.3): a run that reads a recording
+  **proposes and stops** — it asks nothing and sends nothing. R9.3
+  already promised `hc` would not be called at all while
+  `YNGRESUME_RECORDING` is set, and that promise had no cost while the
+  tool only printed. A recording is another machine at another moment,
+  so its addresses are not this machine's, and sending to them would
+  type a resume into whatever local pane happened to share an address.
+  Refused: sending from a recording behind a confirmation, which buys
+  nothing and puts a stranger's pane addresses in front of `hc send`.
+- **2026-12-28** Refused: a `--dry-run` flag that prints the `hc send`
+  it would make. It was wanted only to test the send path, and the
+  recording above already gives that for nothing; a second way to not
+  send is a second thing to get wrong on the half of `yngresume` that
+  acts.

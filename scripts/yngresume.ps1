@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Propose the agents this machine lost.
+    Bring back the agents this machine lost.
 .DESCRIPTION
     A reboot, a logout or a crash kills herdr-core's holder, and every
     terminal it was keeping dies with it. Herdr restores the spaces, their
@@ -12,12 +12,15 @@
     Nothing is lost with them - a session outlives the agent that was
     reading it - but there is no way back to one except finding its id by
     hand, once per space. yngresume finds the panes that lost their agent,
-    finds the sessions those panes could resume, and prints the proposal.
+    finds the sessions those panes could resume, prints the whole proposal,
+    asks about each pane in turn, and types the resume into the panes you
+    confirmed.
 
-    THIS BUILD ONLY LOOKS. It reads hc ls, hc get and Claude Code's
-    sessions folder, and that is all it does: it sends nothing, starts
-    nothing, and writes nothing anywhere. Confirming and resuming are the
-    other half of yngresume.
+    NOTHING IS SENT UNTIL YOU ANSWER. The whole proposal is printed first,
+    so you see the scale before deciding anything; then each pane is asked
+    for separately, in the order proposed, and Enter is no. Nothing is
+    confirmed in bulk, and with no terminal to ask in it prints the
+    proposal, says confirming needs a terminal, and sends nothing.
 
     Stopping the holder before a planned restart (hc server stop) makes the
     loss deliberate - EOF, expected drain, lost=0 in the core log, against
@@ -37,9 +40,9 @@
     An argv is a shell carrying no program when its leader's file name,
     without extension and folded for case, is one of pwsh, powershell,
     cmd, bash, zsh, sh or fish, and nothing after the leader names a
-    program: every later element is either an option (it begins with - or
-    /) or the payload of a command switch (-Command, -c, /c, /k) that
-    begins with herdr-core's prompt shim,
+    program: every later element is either an option or the payload of a
+    command switch (-Command, -c, /c, /k) that begins with herdr-core's
+    prompt shim,
 
         $global:__hc_prompt
 
@@ -48,6 +51,13 @@
     because the shim is herdr's to change between versions and a literal
     match would quietly stop recognising lost panes after an upgrade -
     failing in the direction that loses agents.
+
+    An option and a cmd switch are two tests, not one character class. A
+    leading - is an option on every platform. A leading / is a switch only
+    under a cmd leader and only in a cmd switch's shape (/c, /k, /v:on,
+    /?), because on macOS and Linux a leading / is an absolute program
+    path: reading one as an option made a pane running a live agent read
+    as lost, and a resume would then have been typed into a running agent.
 
     The agent field cannot carry this test: a pane running a live agent
     inside a shell reports agent: pwsh.exe and status: null, exactly like
@@ -73,12 +83,69 @@
     The session proposed is the largest substantive one, not the newest.
     Any others are listed under it, newest first, at most five, with a
     line saying how many more there are.
+
+    Where several panes came back on one folder, that folder's sessions
+    are DEALT OUT: the first pane is offered the largest, the second the
+    next largest, and a pane the folder has run out of sessions for is
+    dropped like one whose folder had none. One session is resumed at most
+    once in a run, because resuming one conversation into several panes
+    would leave several agents writing to one session file.
+
+    HOW A CONFIRMED PANE IS RESUMED
+    The resume is typed into the pane that is already there:
+
+        hc send --if idle <address> "claude --resume <id> --name ""<name>"""
+
+    It is always hc send and never hc run: the pane survived the holder's
+    death in the right space on the right folder, and adopting a fresh
+    terminal would leave the space holding two where one was wanted.
+
+    THE SEND IS GATED ON --if idle, and is never fired unconditionally, so
+    a pane that is mid-command refuses the text rather than receiving it
+    behind whatever is running. A shell pane reports status: null and
+    turn: 0 in hc ls, which suggested --if idle might match nothing; it
+    was measured on 2026-12-28 and it matches (decisions.md, R12.1).
+
+    --name carries the pane's space name, escaped for the shell the send
+    lands in - backtick for pwsh and powershell, doubling for cmd,
+    backslash for bash, zsh, sh and fish - so the prompt box, the tab and
+    /resume all say which worktree the conversation belongs to.
+
+    Remote Control is OFF unless -RemoteControl is passed. It makes a
+    session reachable from outside this machine, nothing on disk records
+    which runs had it, and guessing it on for ten sessions at once is not
+    a default. The flag applies to every resume in the run.
+
+    One send per confirmed pane, in the order proposed, each followed by
+    one line. A send that fails is reported with hc's own message and the
+    run goes on to the next: one failure never stops the others, and a run
+    with any failure still exits 0. It sends and does not wait.
+
+    It never fires by itself - not from yngorch, not from a shell profile,
+    not from the Herdr app's start, not from the orchestrator. Relaunching
+    several agents that will then act on repositories is a person's
+    decision, and the moment it would fire is the moment they are still
+    logging in.
+
+    THE ANSWERS
+    y resumes, n skips, q stops asking and resumes what was already
+    confirmed, and a number picks a different session from that pane's
+    list. ENTER IS N: a default of yes would make a held-down Enter
+    relaunch every agent on the machine. An answer it does not recognise
+    asks the same pane again, so a question is never skipped past.
 .PARAMETER Help
     Show this help.
+.PARAMETER RemoteControl
+    Resume with Remote Control on, for every pane confirmed in this run.
+    Off unless this is passed. --remote-control is accepted too, so the
+    yngresume.cmd shim and yngresume.sh take the same word.
 .EXAMPLE
     yngresume
-    Print the proposal: every pane that lost its agent, with the session
-    that would bring it back.
+    Propose every pane that lost its agent, ask about each in turn, and
+    resume the ones confirmed.
+.EXAMPLE
+    yngresume -RemoteControl
+    The same, with Remote Control on for every pane confirmed.
 .NOTES
     Name:         yngresume
     Version:      1.0.0
@@ -110,7 +177,10 @@
                         can be checked against a recorded machine whose
                         state cannot be made again; it is read, never
                         written, and hc is not called at all while it is
-                        set.
+                        set. A recording is another machine at another
+                        moment, so a run that reads one PROPOSES AND
+                        STOPS: it asks nothing and sends nothing, and the
+                        addresses in it are never sent to.
 
     RUN
     It takes no positional argument, runs from any folder, and may be run
@@ -118,16 +188,21 @@
     candidate, so a second run proposes only what is still lost.
 
     EXIT
-    0  the proposal was printed
+    0  the proposal was printed, and every confirmed resume was sent -
+       including when nothing was confirmed, and when a send failed
     0  nothing was lost: one line saying so
     1  hc is not on PATH, its server is not running, or the sessions
        folder does not exist
-    2  an argument was given; yngresume takes none
+    2  an argument it does not take
 #>
 [CmdletBinding()]
 param(
     [Alias('h')]
     [switch]$Help,
+
+    # R8.3: off unless passed, and then it applies to every resume in the
+    # run rather than to one candidate.
+    [switch]$RemoteControl,
 
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$Rest
@@ -144,6 +219,18 @@ if ($Help -or ($Rest -and @('-h', '-help', '--help', '-?', '/?') -contains $Rest
     Get-Help -Full $PSCommandPath
     exit 0
 }
+
+# The yngresume.cmd shim passes its words through untouched, so the flag
+# arrives spelled the way yngresume.sh spells it. Take it either way, and
+# refuse everything else.
+$remoteControl = [bool]$RemoteControl
+if ($Rest) {
+    $left = @()
+    foreach ($word in $Rest) {
+        if ($word -eq '--remote-control') { $remoteControl = $true } else { $left += $word }
+    }
+    $Rest = $left
+}
 if ($Rest) {
     # The message and the usage, both on standard error, as yngresume.sh does.
     [Console]::Error.WriteLine("yngresume: takes no argument, and was given: $($Rest[0])")
@@ -152,6 +239,15 @@ if ($Rest) {
 }
 
 $ErrorActionPreference = 'Stop'
+
+# Every space name this playbook builds carries a middle dot, and Windows
+# PowerShell writes its output in the OEM code page, which turns that dot
+# into a different character: the pane a run says it resumed would then be
+# named one way here and another way in yngresume.sh, against R2.1. The
+# text sent to hc is a process argument and was never affected; this is
+# what the person reads. Guarded, because there is not always a console to
+# set it on.
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 
 # ---------------------------------------------------------------- sessions
 $claudeHome = if ([string]::IsNullOrWhiteSpace($env:CLAUDE_CONFIG_DIR)) {
@@ -248,22 +344,40 @@ if (-not [string]::IsNullOrWhiteSpace($env:YNGRESUME_RECORDING)) {
 # payload of a command switch is herdr-core's prompt shim when it begins
 # with one of the prefixes below: the shim is herdr's to change between
 # versions, so it is matched by prefix and never in full.
+#
+# An option and a cmd switch are two tests, not one character class. A
+# leading - is an option on every platform; a leading / is a switch only
+# under a cmd leader and only in a cmd switch's shape (/c, /k, /v:on, /?).
+# On macOS and Linux a leading / is an absolute program path, so reading
+# one as an option made a pane running a live agent read as lost - which
+# is what R3.4 exists to prevent, and what the send below would have typed
+# a resume into.
 $Shells = @('pwsh', 'powershell', 'cmd', 'bash', 'zsh', 'sh', 'fish')
 $ShimPrefixes = @('$global:__hc_prompt')
+$CmdSwitch = '^/[A-Za-z?]([:=][A-Za-z0-9]+)?$'
+
+# ASCII only, as jq's ascii_downcase is, so this script and yngresume.sh
+# fold the same letters and no others (R5.6).
+function ConvertTo-AsciiLower([string]$Text) {
+    if ([string]::IsNullOrEmpty($Text)) { return '' }
+    return [regex]::Replace($Text, '[A-Z]', { param($m) $m.Value.ToLowerInvariant() })
+}
 
 function Get-Stem([string]$Path) {
     if ([string]::IsNullOrEmpty($Path)) { return '' }
     $leaf = $Path -replace '^.*[\\/]', ''
     $leaf = $leaf -replace '\.[^.]*$', ''
-    return $leaf.ToLowerInvariant()
+    return (ConvertTo-AsciiLower $leaf)
 }
 
 function Test-LostItsProgram([string[]]$Argv) {
     if (-not $Argv -or $Argv.Count -eq 0) { return $false }
     if ($Shells -notcontains (Get-Stem $Argv[0])) { return $false }
+    $cmdLeader = (Get-Stem $Argv[0]) -eq 'cmd'
     for ($i = 1; $i -lt $Argv.Count; $i++) {
         $element = [string]$Argv[$i]
-        if ($element -match '^[-/]') { continue }
+        if ($element.StartsWith('-', [System.StringComparison]::Ordinal)) { continue }
+        if ($cmdLeader -and $element -match $CmdSwitch) { continue }
         if ([string]$Argv[$i - 1] -match '^(-Command|-c|/c|/k)$') {
             $shim = $false
             foreach ($prefix in $ShimPrefixes) {
@@ -335,9 +449,16 @@ function Get-Prose([string]$Text) {
     return ([regex]::Replace($stripped, '\s+', ' ')).Trim()
 }
 
+# Trimmed by CODEPOINT, as jq's length and slice count codepoints, and not
+# by the UTF-16 code units .NET counts: an opening line carrying an emoji
+# or any other character outside the basic plane would otherwise be cut at
+# a different place here than in yngresume.sh, and could be cut through the
+# middle of a surrogate pair (R5.6).
 function Limit-Line([string]$Text) {
-    if ($Text.Length -gt 70) { return ($Text.Substring(0, 67) + '...') }
-    return $Text
+    if ([string]::IsNullOrEmpty($Text)) { return '' }
+    $utf32 = [System.Text.Encoding]::UTF32.GetBytes($Text)
+    if (($utf32.Length / 4) -le 70) { return $Text }
+    return ([System.Text.Encoding]::UTF32.GetString($utf32, 0, 67 * 4) + '...')
 }
 
 # The cwd and the branch a session records, read out of its head. Reading
@@ -420,11 +541,38 @@ function Get-SessionSense([string]$File) {
     return $sense
 }
 
+# The last record's timestamp comes out of a bounded tail, not out of the
+# whole file: a session in daily use runs to megabytes, and reading every
+# one of them end to end cost 96 s on a 110-file tree. The window holds the
+# last record of any session Claude Code writes; a file whose last record
+# somehow sits outside it falls back to the whole file.
+$StampWindow = 65536
 function Get-LastStamp([string]$File) {
+    $text = ''
+    $stream = [System.IO.File]::Open($File, [System.IO.FileMode]::Open,
+        [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+    try {
+        $from = [math]::Max(0L, $stream.Length - $StampWindow)
+        [void]$stream.Seek($from, [System.IO.SeekOrigin]::Begin)
+        $want = [int]($stream.Length - $from)
+        if ($want -gt 0) {
+            $buffer = New-Object byte[] $want
+            $read = $stream.Read($buffer, 0, $want)
+            # A window that begins mid-character decodes with a
+            # replacement character in front of it, which no timestamp
+            # match can run through.
+            $text = [System.Text.Encoding]::UTF8.GetString($buffer, 0, $read)
+        }
+    } finally {
+        $stream.Dispose()
+    }
+    $matched = [regex]::Matches($text, '"timestamp":"([^"]*)"')
+    if ($matched.Count -gt 0) { return $matched[$matched.Count - 1].Groups[1].Value }
+
     $stamp = '-'
     foreach ($line in [System.IO.File]::ReadLines($File)) {
-        $matched = [regex]::Matches($line, '"timestamp":"([^"]*)"')
-        if ($matched.Count -gt 0) { $stamp = $matched[$matched.Count - 1].Groups[1].Value }
+        $all = [regex]::Matches($line, '"timestamp":"([^"]*)"')
+        if ($all.Count -gt 0) { $stamp = $all[$all.Count - 1].Groups[1].Value }
     }
     return $stamp
 }
@@ -432,20 +580,33 @@ function Get-LastStamp([string]$File) {
 # One record for a session whose folder is already confirmed, and nothing
 # at all when it is a stub.
 function Get-Session([string]$File) {
+    # The id goes into a command typed at a shell prompt, so a file name
+    # that is not one of Claude Code's session ids is dropped rather than
+    # passed on. Every session id is a UUID; nothing else is accepted.
+    $id = [System.IO.Path]::GetFileNameWithoutExtension($File)
+    if ($id -notmatch '^[0-9A-Za-z][0-9A-Za-z._-]*$') { return $null }
     $sense = Get-SessionSense $File
     if (-not $sense.substantive) { return $null }
     # The opening line is the first message the person typed. A session
     # whose work was all done for a slash command has none, and shows the
     # command that started it instead.
     $opening = if ($sense.prose -ne '') { $sense.prose } else { $sense.command }
-    $id = [System.IO.Path]::GetFileNameWithoutExtension($File)
     return [pscustomobject]@{
         size    = [long](Get-Item -LiteralPath $File).Length
         stamp   = Get-LastStamp $File
         short   = $(if ($id.Length -ge 8) { $id.Substring(0, 8) } else { $id })
+        id      = $id
         branch  = (Get-SessionHead $File).branch
         opening = $opening
     }
+}
+
+# A map keyed the way yngresume.sh keys one: by the bytes of the key, and
+# not by PowerShell's default, which folds case. R4.3 folds the case of a
+# drive-rooted path and of nothing else, so on macOS and Linux two folders
+# differing only in case are two folders here as they are there (R5.6).
+function New-OrdinalMap {
+    return [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
 }
 
 # Every session on this machine against the folder it records, read once
@@ -454,7 +615,7 @@ function Get-Session([string]$File) {
 $script:SessionIndex = $null
 function Get-SessionIndex {
     if ($null -ne $script:SessionIndex) { return $script:SessionIndex }
-    $index = @{}
+    $index = New-OrdinalMap
     foreach ($file in Get-ChildItem -LiteralPath $projects -Directory -ErrorAction SilentlyContinue |
                       ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Filter '*.jsonl' -File -ErrorAction SilentlyContinue }) {
         $cwd = (Get-SessionHead $file.FullName).cwd
@@ -476,7 +637,10 @@ function Get-SessionsFor([string]$Cwd) {
     $slug = Join-Path $projects (Get-Slug $Cwd)
     if (Test-Path -LiteralPath $slug -PathType Container) {
         foreach ($file in Get-ChildItem -LiteralPath $slug -Filter '*.jsonl' -File -ErrorAction SilentlyContinue) {
-            if ((Get-SessionHead $file.FullName).cwd -ne $want) { continue }
+            # -cne, not -ne: the comparison is case-sensitive, as the one
+            # in yngresume.sh is, and R4.3 has already folded the case of
+            # the only shape whose case does not matter.
+            if ((Get-SessionHead $file.FullName).cwd -cne $want) { continue }
             $session = Get-Session $file.FullName
             if ($null -ne $session) { $found += $session }
         }
@@ -516,31 +680,40 @@ function Sort-Ordinal([string[]]$Keys) {
 }
 
 # ---------------------------------------------------------- the proposal
-$rows = @{}
+# Rows are ordered by folder and then by address, so the panes that came
+# back on one worktree sit together - which is also what lets a folder's
+# sessions be dealt out across them in the order they are shown. The
+# ordering key folds ASCII letters only, as jq's ascii_downcase does, so
+# this script and yngresume.sh take the same order (R5.6).
+$rows = New-OrdinalMap
 $keys = @()
 foreach ($candidate in $candidates) {
-    $key = (($candidate.cwd -replace '\\', '/').ToLowerInvariant()) + "`t" + $candidate.address
+    $key = (ConvertTo-AsciiLower ($candidate.cwd -replace '\\', '/')) + "`t" + $candidate.address
     $rows[$key] = $candidate
     $keys += $key
 }
 
-$cache = @{}
+$cache = New-OrdinalMap
+$dealt = New-OrdinalMap
 $proposal = @()
 $proposedCount = 0
+$order = @()
 
 foreach ($key in (Sort-Ordinal $keys)) {
     $candidate = $rows[$key]
-    if (-not $cache.ContainsKey($candidate.cwd)) {
-        $cache[$candidate.cwd] = @(Get-SessionsFor $candidate.cwd)
+    $folder = Get-NormalPath $candidate.cwd
+    if (-not $cache.ContainsKey($folder)) {
+        $cache[$folder] = @(Get-SessionsFor $candidate.cwd)
+        $dealt[$folder] = 0
     }
-    $sessions = @($cache[$candidate.cwd])
+    $sessions = @($cache[$folder])
     if ($sessions.Count -eq 0) { continue }
 
     # The largest substantive session is the one proposed, not the newest;
     # the others are listed newest first. Both orders are taken on an
     # ordinal key, so they are the orders yngresume.sh takes under LC_ALL=C.
     # The index keeps the key unique where two sessions agree on both parts.
-    $bySizeKey = @{}
+    $bySizeKey = New-OrdinalMap
     $tie = 0
     foreach ($session in $sessions) {
         $tie++
@@ -548,18 +721,39 @@ foreach ($key in (Sort-Ordinal $keys)) {
     }
     $bySize = @(Sort-Ordinal @($bySizeKey.Keys) | ForEach-Object { $bySizeKey[$_] })
     [array]::Reverse($bySize)
-    $proposed = $bySize[0]
 
-    $byStampKey = @{}
+    # R5.3, and the shared-folder rule: the k-th pane on a folder takes the
+    # k-th largest of its sessions, so one session is never proposed to two
+    # panes. A pane the folder has run out of sessions for is dropped, like
+    # one whose folder had none at all (R4.5).
+    $take = [int]$dealt[$folder]
+    if ($take -ge $bySize.Count) { continue }
+    $dealt[$folder] = $take + 1
+    $proposed = $bySize[$take]
+
+    # R5.4: the folder's other conversations, newest first, so a person who
+    # recognises one can pick it by number.
+    $byStampKey = New-OrdinalMap
     $tie = 0
-    foreach ($session in @($bySize | Select-Object -Skip 1)) {
+    for ($at = 0; $at -lt $bySize.Count; $at++) {
+        # By position, not by id, so a folder holding two files of the
+        # same name under two slugs still loses exactly the one dealt.
+        if ($at -eq $take) { continue }
         $tie++
-        $byStampKey[$session.stamp + "`t" + $session.short + "`t" + $tie] = $session
+        $byStampKey[$bySize[$at].stamp + "`t" + $bySize[$at].short + "`t" + $tie] = $bySize[$at]
     }
     $others = @(Sort-Ordinal @($byStampKey.Keys) | ForEach-Object { $byStampKey[$_] })
     [array]::Reverse($others)
+    $shown = @(@($proposed) + $others | Select-Object -First 6)
 
     $proposedCount++
+    $order += [pscustomobject]@{
+        space    = (Get-SpaceName $candidate)
+        address  = $candidate.address
+        shell    = (Get-Stem $candidate.argv[0])
+        sessions = $shown
+    }
+
     $proposal += ('{0,-49}  {1}' -f (Get-SpaceName $candidate), $candidate.address)
     if ($proposed.branch -ne '') {
         $proposal += ('  {0}   {1}' -f $candidate.cwd, $proposed.branch)
@@ -567,8 +761,7 @@ foreach ($key in (Sort-Ordinal $keys)) {
         $proposal += ('  {0}' -f $candidate.cwd)
     }
     $number = 1
-    foreach ($session in @($proposed) + $others) {
-        if ($number -gt 6) { break }
+    foreach ($session in $shown) {
         $proposal += ('  [{0}] {1}  {2}  {3}  "{4}"' -f `
             $number, $session.short, (Format-Size $session.size), ($session.stamp -split 'T')[0], $session.opening)
         $number++
@@ -610,5 +803,129 @@ Write-Output ('yngresume: {0} of {1} local terminals lost their program; {2} hav
 Write-Output ''
 foreach ($line in $proposal) { Write-Output $line }
 Write-RemoteLine
-Write-Output 'yngresume: nothing was sent - confirming and resuming are the other half of yngresume'
+
+# --------------------------------------------------------------- the name
+# R8.2: the name is escaped for the shell the send lands in, which is the
+# pane's own shell and not the one yngresume is running in.
+function ConvertTo-ShellName([string]$Name, [string]$ShellStem) {
+    if ($ShellStem -eq 'pwsh' -or $ShellStem -eq 'powershell') {
+        return $Name.Replace('`', '``').Replace('"', '`"').Replace('$', '`$')
+    }
+    if ($ShellStem -eq 'cmd') {
+        return $Name.Replace('"', '""')
+    }
+    return $Name.Replace('\', '\\').Replace('"', '\"').Replace('$', '\$').Replace('`', '\`')
+}
+
+# ------------------------------------------------------------ confirming
+# R9.3: a recording is another machine at another moment. Its addresses
+# are not this machine's, so a run that read one proposes and stops, and
+# hc stays uncalled for the whole run.
+if (-not [string]::IsNullOrWhiteSpace($env:YNGRESUME_RECORDING)) {
+    Write-Output 'yngresume: a recording was read, not this machine - nothing was asked and nothing was sent'
+    exit 0
+}
+
+# R6.5: with no terminal to ask in it never falls back to resuming unasked.
+if ([Console]::IsInputRedirected) {
+    Write-Output 'yngresume: confirming needs a terminal - nothing was sent'
+    exit 0
+}
+
+$confirmed = @()
+$stopped = $false
+foreach ($row in $order) {
+    if ($stopped) { break }
+    $choices = $row.sessions.Count
+    while ($true) {
+        $first = $row.sessions[0]
+        if ($choices -gt 1) {
+            [Console]::Write("yngresume: resume $($row.space) in $($row.address) with [1] $($first.short)? [y/N/1-$choices/q] ")
+        } else {
+            [Console]::Write("yngresume: resume $($row.space) in $($row.address) with [1] $($first.short)? [y/N/q] ")
+        }
+        # No terminal left to read from is the same answer as q: stop
+        # asking, and resume what was already confirmed.
+        $answer = [Console]::ReadLine()
+        if ($null -eq $answer) {
+            $answer = 'q'
+            [Console]::WriteLine()
+        }
+        $answer = (ConvertTo-AsciiLower ([regex]::Replace($answer, '\s', '')))
+
+        $pick = 0
+        if ($answer -eq '' -or $answer -eq 'n') { break }
+        elseif ($answer -eq 'y') { $pick = 1 }
+        elseif ($answer -eq 'q') { $stopped = $true; break }
+        elseif ($answer -match '^[0-9]+$') {
+            $number = [int]$answer
+            if ($number -ge 1 -and $number -le $choices) { $pick = $number }
+        }
+        # R6.4: anything else asks the same pane again.
+        if ($pick -eq 0) {
+            Write-Output "yngresume: answer y, n, q, or a number from 1 to $choices"
+            continue
+        }
+
+        $session = $row.sessions[$pick - 1]
+        # One session is resumed at most once in a run: two agents reading
+        # one session file is the thing dealing a folder's sessions out
+        # across its panes exists to prevent, and a number can still reach
+        # a session an earlier pane took.
+        $already = @($confirmed | Where-Object { $_.id -eq $session.id })
+        if ($already.Count -gt 0) {
+            Write-Output "yngresume: $($session.short) is already being resumed in $($already[0].address) - pick another"
+            continue
+        }
+
+        $confirmed += [pscustomobject]@{
+            space   = $row.space
+            address = $row.address
+            shell   = $row.shell
+            short   = $session.short
+            id      = $session.id
+        }
+        break
+    }
+}
+
+if ($confirmed.Count -eq 0) {
+    Write-Output 'yngresume: nothing was confirmed - nothing was sent'
+    exit 0
+}
+
+# -------------------------------------------------------------- resuming
+# R7: one hc send per confirmed pane, in the order proposed, into the pane
+# that is already there. The send is gated on --if idle (R12.1), so a pane
+# that is mid-command refuses the text rather than receiving it behind
+# whatever is running, and it never waits for the turn it starts (R7.5).
+Write-Output ''
+foreach ($one in $confirmed) {
+    $name = ConvertTo-ShellName $one.space $one.shell
+    $text = 'claude --resume ' + $one.id + ' --name "' + $name + '"'
+    if ($remoteControl) { $text = $text + ' --remote-control "' + $name + '"' }
+
+    # hc's own words are what R7.4 reports, so its standard error is
+    # merged into the output and read back as text. 'Continue' while it
+    # runs, because a native command writing to standard error is an
+    # answer this script reads and not a failure to stop on.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $spoke = & hc send --if idle $one.address $text 2>&1
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $previous
+
+    # R7.4: a send that fails is reported with hc's own message and the
+    # run goes on to the next; one failure never stops the others.
+    if ($code -eq 0) {
+        Write-Output "yngresume: resumed $($one.space)  $($one.address)  $($one.short)"
+    } else {
+        $words = @(@($spoke) | ForEach-Object {
+            if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { [string]$_ }
+        })
+        $told = ([regex]::Replace(($words -join ' '), '\s+', ' ')).Trim()
+        if ($told -eq '') { $told = 'hc said nothing' }
+        Write-Output "yngresume: not resumed $($one.space)  $($one.address)  $($one.short): $told"
+    }
+}
 exit 0
